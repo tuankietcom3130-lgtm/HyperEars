@@ -20,9 +20,14 @@ internal object StockRedmiPairArtwork {
     private const val MAX_ENTRIES = 512
     private const val MAX_CANDIDATES = 8
     private const val MAX_BYTES = 2 * 1024 * 1024
+    private const val CONNECTED_PAIR = "fc_01013A01_hs_ok.webp"
+
+    // Actual Xiaomi filename observed in this model's Fast Connect cache.
+    fun isConnectedPair(file: File): Boolean = file.name.equals(CONNECTED_PAIR, ignoreCase = true)
 
     private fun score(name: String): Int? {
         val lower = name.lowercase(Locale.ROOT)
+        if (lower == CONNECTED_PAIR.lowercase(Locale.ROOT)) return -1
         if (lower.substringAfterLast('.') !in setOf("png", "webp")) return null
         var stem = lower.substringBeforeLast('.').replace(Regex("[-_ .]"), "")
         models.firstOrNull { stem.startsWith(it) }?.let { stem = stem.removePrefix(it) }
@@ -36,13 +41,27 @@ internal object StockRedmiPairArtwork {
     fun candidates(root: File): List<File> = runCatching {
         val boundary = root.canonicalFile.toPath()
         if (!Files.isDirectory(root.toPath(), NOFOLLOW_LINKS)) return@runCatching emptyList<File>()
+        // Read the exact verified pair directly; the same directory may contain hundreds
+        // of numbered animation frames (the old bounded traversal could discard all results).
+        for (directory in listOf("01013A01", "01013a01")) {
+            val model = root.toPath().resolve(directory)
+            if (!Files.isDirectory(model, NOFOLLOW_LINKS)) continue
+            for (name in listOf(CONNECTED_PAIR, CONNECTED_PAIR.lowercase(Locale.ROOT))) {
+                val candidate = model.resolve(name)
+                if (Files.isRegularFile(candidate, NOFOLLOW_LINKS) &&
+                    Files.size(candidate) in 1L..MAX_BYTES.toLong() &&
+                    candidate.toFile().canonicalFile.toPath().startsWith(boundary)) {
+                    return@runCatching listOf(candidate.toFile())
+                }
+            }
+        }
         var visited = 0
         val found = mutableListOf<Pair<Int, Path>>()
         fun scan(directory: Path, depth: Int, insideModel: Boolean) {
             if (depth >= MAX_DEPTH) return
             Files.newDirectoryStream(directory).use { entries ->
                 for (path in entries) {
-                    if (++visited > MAX_ENTRIES) error("Fast Connect cache exceeds scan budget")
+                    if (++visited > MAX_ENTRIES) return
                     val name = path.fileName.toString().lowercase(Locale.ROOT)
                     if (Files.isDirectory(path, NOFOLLOW_LINKS)) {
                         // Known model directories can be nested, but do not enter another model's.
@@ -59,7 +78,9 @@ internal object StockRedmiPairArtwork {
             }
         }
         scan(root.toPath(), 0, false)
-        found.sortedWith(compareBy<Pair<Int, Path>> { it.first }.thenBy { it.second.toString() })
+        // On budget exhaustion, only keep the exact known connected-pair filename.
+        found.filter { visited <= MAX_ENTRIES || it.first == -1 }
+            .sortedWith(compareBy<Pair<Int, Path>> { it.first }.thenBy { it.second.toString() })
             .take(MAX_CANDIDATES).map { it.second.toFile() }
     }.getOrDefault(emptyList())
 

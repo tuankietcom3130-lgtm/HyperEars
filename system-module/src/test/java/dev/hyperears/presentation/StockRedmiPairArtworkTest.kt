@@ -61,6 +61,28 @@ class StockRedmiPairArtworkTest {
     }
 
     @Test
+    fun observedConnectedPairIsSelectedEvenWithHundredsOfAnimationFrames() {
+        val root = temp.newFolder()
+        val connected = image(root, "01013A01/fc_01013A01_hs_ok.webp")
+        image(root, "01013A01/fc_01013A01_box.webp")
+        image(root, "01013A01/fc_01013A01_hs_disc_l.webp")
+        image(root, "01013A01/fc_01013A01_hs_disc_r.webp")
+        repeat(600) { image(root, "01013A01/fc_01013A01_${1000 + it}.webp") }
+        assertEquals(listOf(connected), StockRedmiPairArtwork.candidates(root))
+        assertTrue(StockRedmiPairArtwork.isConnectedPair(connected))
+    }
+
+    @Test
+    fun nestedObservedPairKeepsExactModelScope() {
+        val root = temp.newFolder()
+        val connected = image(root, "v1/01013A01/fc_01013A01_hs_ok.webp")
+        image(root, "other/fc_01013A01_hs_ok.webp")
+        image(root, "01013A02/fc_01013A01_hs_ok.webp")
+        image(root, "v1/01013A01/fc_01013A01_box.webp")
+        assertEquals(listOf(connected), StockRedmiPairArtwork.candidates(root))
+    }
+
+    @Test
     fun missingOversizeAndSymbolicLinksHaveSafeFallback() {
         val root = temp.newFolder()
         val outside = image(temp.newFolder(), "headset.png")

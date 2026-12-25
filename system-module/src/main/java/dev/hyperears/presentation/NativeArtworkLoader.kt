@@ -52,7 +52,14 @@ internal class NativeArtworkLoader(private val context: Context) {
                         inSampleSize = sample
                         inScaled = false
                     }) ?: continue
-                if (!decoded.hasAlpha()) { decoded.recycle(); continue }
+                // The exact system connected-pair image may use an opaque WebP; unlike
+                // the heuristic candidates its model and role are already established.
+                if (!decoded.hasAlpha() && !StockRedmiPairArtwork.isConnectedPair(candidate)) {
+                    decoded.recycle(); continue
+                }
+                ModuleLog.debug("NativeArtwork") {
+                    "Redmi pair file=${candidate.name} size=${decoded.width}x${decoded.height} alpha=${decoded.hasAlpha()}"
+                }
                 cache.put(key, decoded)
                 return@synchronized decoded
             }
