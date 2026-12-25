@@ -20,7 +20,7 @@
     <string name="basic_noise_cancellation_off_ambient">Chống ồn cơ bản / Tắt / Xuyên âm</string>
     <string name="battery">Pin</string>
     <string name="battery_noise_control">Pin: %1$s · Kiểm soát tiếng ồn: %2$s</string>
-    <string name="battery_notification_summary">Hiển thị mức pin của tai nghe đang kết nối trong thông báo. Cần chọn phạm vi com.xiaomi.bluetooth.</string>
+    <string name="battery_notification_summary">Hiện pin trong bảng thông báo. Với REDMI Buds 8 Lite đã xác thực, Focus có nút đổi chống ồn và ngắt kết nối. Cần phạm vi com.xiaomi.bluetooth.</string>
     <string name="battery_source">Nguồn dữ liệu pin</string>
     <string name="behavior">Hành vi</string>
     <string name="bluetooth_address">Địa chỉ Bluetooth</string>
@@ -114,7 +114,7 @@
     <string name="gnu_gpl_license">GNU GPL-3.0-only</string>
     <string name="headphones">Tai nghe chụp tai</string>
     <string name="headset_battery_is_not_ready">Chưa có dữ liệu pin tai nghe</string>
-    <string name="headset_battery_notification">Thông báo pin tai nghe</string>
+    <string name="headset_battery_notification">Thông báo pin / Focus</string>
     <string name="headset_control_temporarily_unavailable">Tạm thời không thể điều khiển tai nghe</string>
     <string name="headset_disconnected">Tai nghe đã ngắt kết nối</string>
     <string name="headset_events">Sự kiện tai nghe</string>
@@ -367,4 +367,6 @@
     <plurals name="this_connection_records">
         <item quantity="other">Lần kết nối này · %1$d bản ghi</item>
     </plurals>
+    <string name="focus_cycle_anc">Đổi chống ồn</string>
+    <string name="focus_disconnect">Ngắt kết nối</string>
 </resources>

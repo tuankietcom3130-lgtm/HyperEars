@@ -20,7 +20,7 @@
     <string name="basic_noise_cancellation_off_ambient">基础降噪 / 关闭 / 通透</string>
     <string name="battery">电量</string>
     <string name="battery_noise_control">电量：%1$s · 噪声：%2$s</string>
-    <string name="battery_notification_summary">在通知栏显示已连接耳机的电量。需勾选 com.xiaomi.bluetooth 作用域。</string>
+    <string name="battery_notification_summary">在通知中显示电量。已验证的 REDMI Buds 8 Lite 支持焦点通知降噪和断开操作。需要 com.xiaomi.bluetooth 作用域。</string>
     <string name="battery_source">电量来源</string>
     <string name="behavior">行为</string>
     <string name="bluetooth_address">蓝牙地址</string>
@@ -114,7 +114,7 @@
     <string name="gnu_gpl_license">GNU GPL-3.0-only</string>
     <string name="headphones">头戴式</string>
     <string name="headset_battery_is_not_ready">耳机电量尚未就绪</string>
-    <string name="headset_battery_notification">耳机电量通知</string>
+    <string name="headset_battery_notification">耳机电量 / 焦点通知</string>
     <string name="headset_control_temporarily_unavailable">耳机控制暂不可用</string>
     <string name="headset_disconnected">耳机断开连接</string>
     <string name="headset_events">耳机事件</string>
@@ -367,4 +367,6 @@
     <plurals name="this_connection_records">
         <item quantity="other">本次连接 · %1$d 条记录</item>
     </plurals>
+    <string name="focus_cycle_anc">切换降噪</string>
+    <string name="focus_disconnect">断开连接</string>
 </resources>

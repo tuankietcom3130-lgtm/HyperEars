@@ -20,7 +20,7 @@
     <string name="basic_noise_cancellation_off_ambient">기본 노이즈 캔슬링 / 끄기 / 주변 소리</string>
     <string name="battery">배터리</string>
     <string name="battery_noise_control">배터리: %1$s · 노이즈 제어: %2$s</string>
-    <string name="battery_notification_summary">알림 창에 연결된 이어폰 배터리를 표시합니다. com.xiaomi.bluetooth 적용 대상이 필요합니다.</string>
+    <string name="battery_notification_summary">알림에 배터리를 표시합니다. 인증된 REDMI Buds 8 Lite의 Focus 알림에서 ANC 전환과 연결 해제가 가능합니다. com.xiaomi.bluetooth 범위가 필요합니다.</string>
     <string name="battery_source">배터리 출처</string>
     <string name="behavior">동작</string>
     <string name="bluetooth_address">블루투스 주소</string>
@@ -114,7 +114,7 @@
     <string name="gnu_gpl_license">GNU GPL-3.0-only</string>
     <string name="headphones">헤드폰</string>
     <string name="headset_battery_is_not_ready">이어폰 배터리 정보가 아직 없습니다</string>
-    <string name="headset_battery_notification">이어폰 배터리 알림</string>
+    <string name="headset_battery_notification">이어폰 배터리 / Focus 알림</string>
     <string name="headset_control_temporarily_unavailable">이어폰 제어를 일시적으로 사용할 수 없습니다</string>
     <string name="headset_disconnected">이어폰 연결 해제</string>
     <string name="headset_events">이어폰 이벤트</string>
@@ -367,4 +367,6 @@
     <plurals name="this_connection_records">
         <item quantity="other">이번 연결 · 기록 %1$d개</item>
     </plurals>
+    <string name="focus_cycle_anc">소음 제어 전환</string>
+    <string name="focus_disconnect">연결 해제</string>
 </resources>

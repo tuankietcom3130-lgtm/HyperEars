@@ -22,7 +22,7 @@
     <string name="basic_noise_cancellation_off_ambient">Basic noise cancellation / Off / Ambient</string>
     <string name="battery">Battery</string>
     <string name="battery_noise_control">Battery: %1$s · Noise control: %2$s</string>
-    <string name="battery_notification_summary">Show connected headset battery levels in notifications. Requires com.xiaomi.bluetooth scope.</string>
+    <string name="battery_notification_summary">Show battery in notifications. For authenticated REDMI Buds 8 Lite, Focus adds ANC and disconnect controls. Requires com.xiaomi.bluetooth scope.</string>
     <string name="battery_source">Battery source</string>
     <string name="behavior">Behavior</string>
     <string name="bluetooth_address">Bluetooth address</string>
@@ -116,7 +116,7 @@
     <string name="gnu_gpl_license">GNU GPL-3.0-only</string>
     <string name="headphones">Headphones</string>
     <string name="headset_battery_is_not_ready">Headset battery is not ready</string>
-    <string name="headset_battery_notification">Headset battery notification</string>
+    <string name="headset_battery_notification">Headset battery / Focus notification</string>
     <string name="headset_control_temporarily_unavailable">Headset control temporarily unavailable</string>
     <string name="headset_disconnected">Headset disconnected</string>
     <string name="headset_events">Headset events</string>
@@ -372,4 +372,6 @@
         <item quantity="one">This connection · %1$d record</item>
         <item quantity="other">This connection · %1$d records</item>
     </plurals>
+    <string name="focus_cycle_anc">Switch noise control</string>
+    <string name="focus_disconnect">Disconnect</string>
 </resources>

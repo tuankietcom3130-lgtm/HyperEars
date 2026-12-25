@@ -19,6 +19,7 @@ internal class NativeDetailNotification(
     private val context: Context,
     private val methods: NativeDetailNotificationResolver.Methods,
     private val openSettings: (address: String, connection: String) -> Boolean,
+    private val enhanceFocus: (Any?, Any?, Notification?) -> Notification? = { _, _, _ -> null },
 ) : HookContext() {
     private data class Call(
         val projection: NativeHeadsetProjection,
@@ -43,7 +44,14 @@ internal class NativeDetailNotification(
             current.get()?.projection?.takeIf { it.singleBattery }?.let { result = "singlebatteryheadset" }
         }
         module.hook(methods.publish).intercept { chain ->
-            val publication = current.get()?.publication ?: return@intercept chain.proceed()
+            val publication = current.get()?.publication
+            if (publication == null) {
+                val enhanced = enhanceFocus(chain.args.getOrNull(0), chain.args.getOrNull(1),
+                    chain.args.getOrNull(2) as? Notification) ?: return@intercept chain.proceed()
+                val arguments = chain.args.toTypedArray()
+                arguments[2] = enhanced
+                return@intercept chain.proceed(arguments)
+            }
             val address = publication.projection.address
             if (chain.args[0] != tag(address) || chain.args[1] != NOTIFICATION_ID) return@intercept chain.proceed()
             val original = chain.args[2] as? Notification ?: return@intercept chain.proceed()

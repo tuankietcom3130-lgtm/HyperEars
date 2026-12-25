@@ -72,6 +72,19 @@
         </activity>
 
         <activity
+            android:name=".presentation.RedmiFocusQuickActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Material.Light.Dialog.NoActionBar" />
+
+        <provider
+            android:name=".presentation.RedmiFocusProvider"
+            android:authorities="dev.hyperears.focus"
+            android:exported="true"
+            android:readPermission="android.permission.BLUETOOTH_PRIVILEGED"
+            android:writePermission="android.permission.BLUETOOTH_PRIVILEGED" />
+
+        <activity
             android:name=".presentation.BatteryReminderSettingsActivity"
             android:exported="false"
             android:theme="@android:style/Theme.NoDisplay" />

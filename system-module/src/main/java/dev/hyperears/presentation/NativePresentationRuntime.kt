@@ -74,6 +74,8 @@ internal class NativePresentationRuntime(
     private var scene: NativePresentationScene? = null
     private var hint: NativeConnectionPresenter? = null
     private var details: NativeDetailNotification? = null
+    private val redmiFocus = if (uiProcess) null else runCatching { RedmiFocusNotification(context) }
+        .onFailure { ModuleLog.warn(TAG, "Focus notification unavailable", it) }.getOrNull()
     private var detailResolutionStarted = false
     private var settings = ModuleSettingsRuntime.current
     private var activeWindow: String? = null
@@ -127,6 +129,7 @@ internal class NativePresentationRuntime(
                             device?.address?.let {
                                 redmiRetries.remove(it)?.let(handler::removeCallbacks)
                                 stockRefreshAt.remove(it)
+                                redmiFocus?.remove(it)
                             }
                             if (record != null && record.presentationCandidate) {
                                 windowBridge?.closeAll("Bluetooth disconnected")
@@ -160,7 +163,10 @@ internal class NativePresentationRuntime(
                 redmiRetries.values.forEach(handler::removeCallbacks)
                 redmiRetries.clear()
             }
-            if (updated.modulePaused || !updated.headsetDetailNotification) details?.clear()
+            if (updated.modulePaused || !updated.headsetDetailNotification) {
+                details?.clear()
+                redmiFocus?.clear()
+            }
             prepareDetails()
             records.values.toList().forEach { render(it, allowTransient = false) }
         } }
@@ -355,7 +361,8 @@ internal class NativePresentationRuntime(
         val record = Record(accepted, token, metadata, nextProducer)
         records[address] = record
         windowBridge?.update(accepted, token, metadata, nextProducer)
-        if (!record.active) details?.remove(address)
+        if (!record.active || RedmiFocusContract.eligible(accepted)) details?.remove(address)
+        if (!RedmiFocusContract.eligible(accepted)) redmiFocus?.remove(address)
         if (!record.presentationCandidate) {
             redmiRetries.remove(address)?.let(handler::removeCallbacks)
             stockRefreshAt.remove(address)
@@ -370,6 +377,7 @@ internal class NativePresentationRuntime(
     private fun clear(reason: String) {
         windowBridge?.closeAll(reason)
         details?.clear()
+        redmiFocus?.clear()
         records.clear()
         registry.clear()
         gate.clear()
@@ -423,7 +431,8 @@ internal class NativePresentationRuntime(
         ModuleLog.debug(TAG) { "notification DEX reused=$reused opened=${scan.opened}" }
         handler.post {
             val installed = result.mapCatching { methods ->
-                NativeDetailNotification(context, methods, ::openNotificationSettings).also {
+                NativeDetailNotification(context, methods, ::openNotificationSettings,
+                    enhanceFocus = { tag, id, original -> redmiFocus?.enhanceNative(tag, id, original) }).also {
                     configure(it, context.classLoader)
                     it.install()
                 }
@@ -463,7 +472,11 @@ internal class NativePresentationRuntime(
         // component telemetry. The automatic gate still uses the real physical connection ID.
         val confirmed = checkNativeOwnership(record)
         if (record.metadata.replay) attemptPresentation(record, confirmed)
-        if (record.active && confirmed == NativeAdmission.HYPEREARS &&
+        val focusEligible = RedmiFocusContract.eligible(record.state) &&
+            confirmed != NativeAdmission.UNKNOWN && confirmed == record.metadata.admission
+        if (settings.headsetDetailNotification && focusEligible && redmiFocus != null) {
+            redmiFocus.update(record.state, record.session, record.metadata.connection.id, record.producer)
+        } else if (record.active && confirmed == NativeAdmission.HYPEREARS &&
             record.metadata.admission == NativeAdmission.HYPEREARS && settings.headsetDetailNotification) {
             val device = context.getSystemService(BluetoothManager::class.java)?.adapter
                 ?.getRemoteDevice(p.address)
