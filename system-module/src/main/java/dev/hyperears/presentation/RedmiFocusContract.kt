@@ -3,13 +3,14 @@ package dev.hyperears.presentation
 
 import android.app.PendingIntent
 import android.net.Uri
+import androidx.core.net.toUri
 import dev.hyperears.integration.ControlOwnership
 import dev.hyperears.integration.EarbudState
 import dev.hyperears.integration.NoiseMode
 
 internal object RedmiFocusContract {
     const val AUTHORITY = "dev.hyperears.focus"
-    val URI: Uri get() = Uri.parse("content://$AUTHORITY")
+    val URI: Uri get() = "content://$AUTHORITY".toUri()
     const val PANEL = "panel"
     const val ADDRESS = "address"
     const val SESSION = "session"
