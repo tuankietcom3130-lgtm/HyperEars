@@ -56,6 +56,7 @@
     <string name="confirming_headset_capabilities">正在确认耳机功能</string>
     <string name="connect_a_headset_to_select_a_device">连接耳机后选择设备。</string>
     <string name="connected">已连接</string>
+    <string name="connection_status_channel">耳机连接状态</string>
     <string name="connecting">连接中</string>
     <string name="control_owner">控制归属</string>
     <string name="control_status">接管状态</string>

@@ -56,6 +56,7 @@
     <string name="confirming_headset_capabilities">正在確認耳機功能</string>
     <string name="connect_a_headset_to_select_a_device">連線耳機後選擇裝置。</string>
     <string name="connected">已連線</string>
+    <string name="connection_status_channel">耳機連線狀態</string>
     <string name="connecting">連線中</string>
     <string name="control_owner">控制歸屬</string>
     <string name="control_status">接管狀態</string>

@@ -56,6 +56,7 @@
     <string name="confirming_headset_capabilities">Đang xác nhận tính năng của tai nghe</string>
     <string name="connect_a_headset_to_select_a_device">Kết nối tai nghe để chọn thiết bị.</string>
     <string name="connected">Đã kết nối</string>
+    <string name="connection_status_channel">Trạng thái kết nối tai nghe</string>
     <string name="connecting">Đang kết nối</string>
     <string name="control_owner">Bên nắm quyền điều khiển</string>
     <string name="control_status">Trạng thái điều khiển</string>

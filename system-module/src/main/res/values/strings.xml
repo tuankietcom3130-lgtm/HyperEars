@@ -58,6 +58,7 @@
     <string name="confirming_headset_capabilities">Confirming headset capabilities</string>
     <string name="connect_a_headset_to_select_a_device">Connect a headset to select a device.</string>
     <string name="connected">Connected</string>
+    <string name="connection_status_channel">Headset connection status</string>
     <string name="connecting">Connecting</string>
     <string name="control_owner">Control owner</string>
     <string name="control_status">Control status</string>

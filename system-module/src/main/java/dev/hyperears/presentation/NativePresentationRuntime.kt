@@ -59,6 +59,7 @@ internal class NativePresentationRuntime(
     private val stockRefreshAt = mutableMapOf<String, Long>()
     private val transientModes = setOf(HeadsetConnectionPresentation.SMART,
         HeadsetConnectionPresentation.BATTERY_POPUP, HeadsetConnectionPresentation.SYSTEM_HINT)
+    private val islandModes = setOf(HeadsetConnectionPresentation.SMART, HeadsetConnectionPresentation.SYSTEM_HINT)
     private var ownershipStore: NativeOwnershipStore? = null
     private val hostAvailability = NativeHostAvailability()
     private val ownershipReadings = NativeAdmissionCache()
@@ -72,7 +73,7 @@ internal class NativePresentationRuntime(
     private var windowAttempted = false
     private var popupCompatible = false
     private var scene: NativePresentationScene? = null
-    private var hint: NativeConnectionPresenter? = null
+    private val connectionIsland = if (uiProcess) null else ConnectionStatusIsland(context)
     private var details: NativeDetailNotification? = null
     private val redmiFocus = if (uiProcess) null else runCatching { RedmiFocusNotification(context) }
         .onFailure { ModuleLog.warn(TAG, "Focus notification unavailable", it) }.getOrNull()
@@ -126,6 +127,7 @@ internal class NativePresentationRuntime(
                         BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
                             val device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
                             val record = device?.address?.let(records::get)
+                            if (device != null) disconnectStatus(device, record?.metadata?.connection?.id)
                             device?.address?.let {
                                 redmiRetries.remove(it)?.let(handler::removeCallbacks)
                                 stockRefreshAt.remove(it)
@@ -160,6 +162,7 @@ internal class NativePresentationRuntime(
             }
             if (updated.modulePaused || old.headsetConnectionPresentation != updated.headsetConnectionPresentation) {
                 windowBridge?.closeAll("settings changed")
+                connectionIsland?.clear()
                 redmiRetries.values.forEach(handler::removeCallbacks)
                 redmiRetries.clear()
             }
@@ -201,15 +204,10 @@ internal class NativePresentationRuntime(
                 symbols.ownership.onSuccess { ownershipStore = it }
                 symbols.flow.onSuccess { flow = it }
                 legacyVerified = symbols.legacyVerified
-                val hintResult = symbols.connectionHint.mapCatching { source ->
-                    val bridge = when (source) {
-                        is NativeHintSource.AirPods -> NativeConnectionHint(source.stateReader)
-                        is NativeHintSource.LegacyXiaomi -> LegacyNativeConnectionHint(context, source.notificationType, source.inlineBoundaries)
-                    }
-                    configure(bridge, context.classLoader)
-                    bridge.install()
-                    hint = bridge as NativeConnectionPresenter
-                }
+                // System Island battery handling is left to Xiaomi and StockRedmiIslandBattery.
+                // Our connection Island is a separate status-only notification.
+                val hintResult = if (connectionIsland != null) Result.success(Unit)
+                    else Result.failure(IllegalStateException("connection status publisher unavailable"))
                 hostAvailability.complete(environment + " resolveMs=$resolved hostDex=$opened legacyFingerprint=${symbols.legacyFingerprint}", linkedMapOf(
                     "ownership" to symbols.ownership.map { Unit },
                     "circulation" to symbols.flow.map { Unit },
@@ -218,7 +216,7 @@ internal class NativePresentationRuntime(
                 reportHostAvailability("initialization")
                 ownershipReadings.clear()
                 ModuleLog.debug(TAG) {
-                    "host ready ownership=${ownershipStore != null} flow=${flow != null} hint=${hint != null} " +
+                    "host ready ownership=${ownershipStore != null} flow=${flow != null} hint=${connectionIsland != null} " +
                         "legacyVerified=$legacyVerified"
                 }
                 records.values.toList().forEach { render(it, allowTransient = true) }
@@ -275,7 +273,7 @@ internal class NativePresentationRuntime(
         hostAvailability.record("popup-$windowKind", popupResult, SystemClock.elapsedRealtime() - popupStart)
         reportHostAvailability("plugin")
         ModuleLog.debug(TAG) {
-            "plugin ready ui=$uiProcess popup=$popupCompatible scene=${scene != null} hint=${hint != null} kind=$windowKind"
+            "plugin ready ui=$uiProcess popup=$popupCompatible scene=${scene != null} hint=${connectionIsland != null} kind=$windowKind"
         }
         if (!popupCompatible) {
             ModuleLog.debug(TAG, "popup contract unavailable for loaded plugin")
@@ -364,6 +362,9 @@ internal class NativePresentationRuntime(
         if (!record.active || RedmiFocusContract.eligible(accepted)) details?.remove(address)
         if (!RedmiFocusContract.eligible(accepted)) redmiFocus?.remove(address)
         if (!record.presentationCandidate) {
+            if (!uiProcess && !accepted.sessionActive && !metadata.replay) {
+                disconnectedState(address, metadata.connection.id)
+            }
             redmiRetries.remove(address)?.let(handler::removeCallbacks)
             stockRefreshAt.remove(address)
             gateDecisions.remove(address)
@@ -374,10 +375,29 @@ internal class NativePresentationRuntime(
         render(record, allowTransient = true)
     }
 
+    @SuppressLint("MissingPermission")
+    private fun disconnectedState(address: String, connection: String) {
+        val device = context.getSystemService(BluetoothManager::class.java)?.adapter
+            ?.getRemoteDevice(address) ?: return
+        disconnectStatus(device, connection)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun disconnectStatus(device: BluetoothDevice, connection: String?) {
+        if (uiProcess) return
+        // A logical adapter restart or one profile disconnect is not a physical disconnect.
+        val physicallyDisconnected = runCatching {
+            BluetoothDevice::class.java.getMethod("isConnected").invoke(device) == false
+        }.getOrDefault(false)
+        connectionIsland?.disconnected(device.address, connection, physicallyDisconnected,
+            !settings.modulePaused && settings.headsetConnectionPresentation in islandModes)
+    }
+
     private fun clear(reason: String) {
         windowBridge?.closeAll(reason)
         details?.clear()
         redmiFocus?.clear()
+        connectionIsland?.clear()
         records.clear()
         registry.clear()
         gate.clear()
@@ -471,6 +491,13 @@ internal class NativePresentationRuntime(
         // Read actual admission, but keep native-owned Redmi eligible to use its confirmed
         // component telemetry. The automatic gate still uses the real physical connection ID.
         val confirmed = checkNativeOwnership(record)
+        if (record.state.connected && record.producer.isBinderAlive &&
+            confirmed == record.metadata.admission && allowsNativePresentation(record.state, confirmed) &&
+            settings.headsetConnectionPresentation in islandModes) {
+            connectionIsland?.remember(p, record.metadata.connection.id, canPreviewNativeOwnedRedmi(record.state))
+        } else if (confirmed != NativeAdmission.UNKNOWN && !allowsNativePresentation(record.state, confirmed)) {
+            connectionIsland?.forget(p.address)
+        }
         if (record.metadata.replay) attemptPresentation(record, confirmed)
         // Focus is an opt-in notification of the authenticated private session, not a
         // connection-presentation window. Native ownership resolution may be unavailable
@@ -494,7 +521,7 @@ internal class NativePresentationRuntime(
         val now = SystemClock.elapsedRealtime()
         val address = record.state.address ?: return
         val redmi = record.state.modelId == RedmiBuds8LiteAdapter.ID
-        val redmiReady = canAutoPresentRedmi(record.state)
+        val redmiReady = canPreviewNativeOwnedRedmi(record.state)
         var result: NativePresentationResult? = null
         val submitted = gate.tryPresent(record.metadata, now, onDecision = { gateState ->
             if (!settings.diagnosticLogging) return@tryPresent
@@ -527,7 +554,7 @@ internal class NativePresentationRuntime(
                 records[address]?.takeIf { latest ->
                     latest.producer == record.producer && latest.session == record.session &&
                         latest.metadata.connection == record.metadata.connection &&
-                        !latest.metadata.replay && canAutoPresentRedmi(latest.state)
+                        !latest.metadata.replay && canPreviewNativeOwnedRedmi(latest.state)
                 }?.let { render(it, allowTransient = true) }
             }
             redmiRetries[address] = retry
@@ -573,10 +600,6 @@ internal class NativePresentationRuntime(
     private fun presentResolved(record: Record, mode: HeadsetConnectionPresentation, manual: Boolean): NativePresentationResult {
         if (settings.modulePaused || mode == HeadsetConnectionPresentation.OFF) return NativePresentationResult.PAUSED
         val p = NativeHeadsetProjection.from(record.state) ?: return NativePresentationResult.NO_DEVICE
-        if (record.state.modelId == RedmiBuds8LiteAdapter.ID && !canAutoPresentRedmi(record.state)) {
-            return NativePresentationResult.NO_BATTERY
-        }
-        if (p.hasBattery && !p.hasLiveBattery && !manual) return NativePresentationResult.NO_BATTERY
         val power = context.getSystemService(PowerManager::class.java)
         val keyguard = context.getSystemService(KeyguardManager::class.java)
         val user = context.getSystemService(UserManager::class.java)
@@ -585,18 +608,6 @@ internal class NativePresentationRuntime(
                 "foreground=${user.isUserForeground} interactive=${power.isInteractive} " +
                 "locked=${keyguard.isKeyguardLocked}")
             return NativePresentationResult.SCREEN_UNAVAILABLE
-        }
-        if (Settings.Global.getInt(context.contentResolver, "miui_disable_fast_connect_bt_off", 1) != 0) {
-            ModuleLog.debug(TAG, "presentation skipped: native FastConnect disabled")
-            return NativePresentationResult.NATIVE_DISABLED
-        }
-        val device = context.getSystemService(BluetoothManager::class.java)?.adapter?.getRemoteDevice(p.address)
-            ?: return NativePresentationResult.NO_DEVICE
-        if (BluetoothDevice::class.java.getMethod("isConnected").invoke(device) != true) return NativePresentationResult.NO_DEVICE
-        val circulation = flow?.read(device) ?: return NativePresentationResult.HOST_UNAVAILABLE
-        circulation.busyReason(manual, activeWindow != null)?.let { reason ->
-            ModuleLog.debug(TAG) { "presentation busy reason=$reason manual=$manual" }
-            return NativePresentationResult.BUSY
         }
         val onHomeOrCoverScreen = if (mode == HeadsetConnectionPresentation.SMART) {
             runCatching { scene?.isOnHomeOrCoverScreen(context) }
@@ -609,21 +620,39 @@ internal class NativePresentationRuntime(
         ModuleLog.debug(TAG, "selected target=$target mode=$mode home=$onHomeOrCoverScreen")
         val selectedSetting = ModuleSettingsRuntime.current.headsetConnectionPresentation
         val registrations = ownershipStore
+        val device = context.getSystemService(BluetoothManager::class.java)?.adapter?.getRemoteDevice(p.address)
+            ?: return NativePresentationResult.NO_DEVICE
+        if (BluetoothDevice::class.java.getMethod("isConnected").invoke(device) != true) return NativePresentationResult.NO_DEVICE
         return when (target) {
-            NativePresentationTarget.ISLAND -> hint?.show(p, device) {
+            NativePresentationTarget.ISLAND -> {
                 val latest = records[p.address]
                 if (ModuleSettingsRuntime.current.modulePaused ||
                     ModuleSettingsRuntime.current.headsetConnectionPresentation != selectedSetting ||
                     !record.producer.isBinderAlive || latest == null ||
                     latest.producer != record.producer || latest.session != record.session ||
-                    latest.metadata.connection != record.metadata.connection ||
-                    (latest.state.modelId == RedmiBuds8LiteAdapter.ID && !canAutoPresentRedmi(latest.state)) ||
+                    latest.metadata.connection != record.metadata.connection || !latest.state.connected ||
                     !allowsNativePresentation(latest.state, latest.metadata.admission) ||
-                    !allowsNativePresentation(latest.state,
-                        registrations?.read(p.address) ?: NativeAdmission.UNKNOWN)
-                ) null else NativeHeadsetProjection.from(latest.state)
-            } ?: NativePresentationResult.HOST_UNAVAILABLE
+                    !allowsNativePresentation(latest.state, registrations?.read(p.address) ?: NativeAdmission.UNKNOWN)) {
+                    return NativePresentationResult.NO_DEVICE
+                }
+                val projection = NativeHeadsetProjection.from(latest.state) ?: return NativePresentationResult.NO_DEVICE
+                connectionIsland?.connected(projection, canPreviewNativeOwnedRedmi(latest.state))
+                    ?: NativePresentationResult.HOST_UNAVAILABLE
+            }
             NativePresentationTarget.POPUP -> {
+                if (record.state.modelId == RedmiBuds8LiteAdapter.ID && !canAutoPresentRedmi(record.state)) {
+                    return NativePresentationResult.NO_BATTERY
+                }
+                if (p.hasBattery && !p.hasLiveBattery && !manual) return NativePresentationResult.NO_BATTERY
+                if (Settings.Global.getInt(context.contentResolver, "miui_disable_fast_connect_bt_off", 1) != 0) {
+                    ModuleLog.debug(TAG, "presentation skipped: native FastConnect disabled")
+                    return NativePresentationResult.NATIVE_DISABLED
+                }
+                val circulation = flow?.read(device) ?: return NativePresentationResult.HOST_UNAVAILABLE
+                circulation.busyReason(manual, activeWindow != null)?.let { reason ->
+                    ModuleLog.debug(TAG) { "presentation busy reason=$reason manual=$manual" }
+                    return NativePresentationResult.BUSY
+                }
                 if (!popupCompatible) {
                     ModuleLog.debug(TAG, "popup unavailable: host contract not ready")
                     return NativePresentationResult.HOST_UNAVAILABLE
