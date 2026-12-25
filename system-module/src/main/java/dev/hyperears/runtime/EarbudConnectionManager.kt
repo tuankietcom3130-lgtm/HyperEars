@@ -13,7 +13,6 @@ import dev.hyperears.integration.ControlRequest
 import dev.hyperears.integration.StandardControlRequest
 import dev.hyperears.integration.DeviceLifecycle
 import dev.hyperears.integration.AdapterSelection
-import dev.hyperears.integration.EarbudAdapterRegistry
 import dev.hyperears.integration.EarbudBattery
 import dev.hyperears.integration.EarbudIdentity
 import dev.hyperears.integration.EarbudState
@@ -101,19 +100,16 @@ internal class EarbudConnectionManager(
     /** Only the native host's authenticated report for this exact live session can grant display. */
     fun confirmNativeAdmission(address: String, token: String, admission: NativeAdmission) {
         if (admission == NativeAdmission.UNKNOWN) return
-        var removals = emptyList<Removal>()
+        if (admission == NativeAdmission.SYSTEM) {
+            claimSystemOwnership(address, expectedToken = token)
+            return
+        }
         val next = synchronized(lifecycleLock) {
             val key = normalizeAddress(address)
             val record = sessions[key]?.takeIf { it.token == token } ?: return
             if (closed || modulePaused || key in systemOwnedAddresses || !record.state.sessionActive) return
             if (presentationAdmissions[key] == admission) return
             presentationAdmissions[key] = admission
-            if (admission == NativeAdmission.SYSTEM) {
-                systemOwnedAddresses += key
-                observedDevices.remove(key)
-                removals = removeLocked(address)
-                return@synchronized null
-            }
             record.state = record.state.copy(revision = record.state.revision + 1)
             lastRevisions[key] = record.state.revision
             snapshotLocked(record.state, record.token).also { knownDevices[key] = it }
@@ -121,8 +117,7 @@ internal class EarbudConnectionManager(
         ModuleLog.debug(COMPONENT) {
             "native host admission=$admission address=${maskBluetoothAddress(address)}"
         }
-        finishRemovals(removals)
-        next?.let(::publish)
+        publish(next)
     }
 
     private fun snapshotLocked(state: EarbudState, token: String): Snapshot {
@@ -170,22 +165,18 @@ internal class EarbudConnectionManager(
 
         val registration = synchronized(lifecycleLock) {
             if (closed || modulePaused) return false
-            if (key in systemOwnedAddresses) {
-                ModuleLog.debug(
-                    COMPONENT,
-                    "ignored system-owned device ${maskBluetoothAddress(address)}",
-                )
-                return false
-            }
+            // A native-owned headset may still be observed by the app, without a competing private channel.
             if (change == null) {
                 observedDevices[key] = ObservedDevice(device, identity)
             } else if (policyRevision != change.policyRevision || observedDevices[key] !== change.observed) {
                 // A disconnect, reconnect or newer selection won while the old session closed.
                 return false
             }
-            val choice = change?.replacement ?: EarbudAdapterRegistry.select(
-                identity, disabledAdapterIds, forcedAdapterIds[key],
-            ) ?: return false
+            val choice = if (key in systemOwnedAddresses) {
+                selectDashboardAdapter(identity, true, disabledAdapterIds, forcedAdapterIds[key])
+            } else {
+                change?.replacement ?: selectDashboardAdapter(identity, false, disabledAdapterIds, forcedAdapterIds[key])
+            } ?: return false
             sessions[key]?.let(Registration::Existing) ?: run {
                 val earbudAdapter = choice.create() ?: return false
                 earbudAdapter.configureDisabledAdapterIds(disabledAdapterIds)
@@ -227,7 +218,8 @@ internal class EarbudConnectionManager(
                     state = state,
                 )
                 sessions[key] = record
-                presentationAdmissions[key] = NativeAdmission.UNKNOWN
+                presentationAdmissions[key] =
+                    if (key in systemOwnedAddresses) NativeAdmission.SYSTEM else NativeAdmission.UNKNOWN
                 lastRevisions[key] = state.revision
                 knownDevices[key] = snapshotLocked(state, record.token)
                 Registration.Created(record)
@@ -283,25 +275,49 @@ internal class EarbudConnectionManager(
     }
 
     /**
-     * Permanently yields this process lifetime's address to HyperOS native headset support.
-     *
-     * The ownership claim is sticky across A2DP reconnects so a session cannot be recreated
-     * after MiLink has already established that the platform owns the same device.
+     * Native ownership remains sticky and controls/presentation stay with HyperOS.
+     * A standard Bluetooth session is a read-only dashboard observer, so retain it
+     * while the actual audio profile is connected instead of reporting a disconnect.
      */
-    fun claimSystemOwnership(address: String): Boolean {
+    fun claimSystemOwnership(address: String): Boolean = claimSystemOwnership(address, expectedToken = null)
+
+    private fun claimSystemOwnership(address: String, expectedToken: String?): Boolean {
         val key = normalizeAddress(address)
+        var retained: Snapshot? = null
         val result = synchronized(lifecycleLock) {
             if (closed) return false
+            val record = sessions[key]
+            // An admission report is only valid for the exact session that requested it.
+            if (expectedToken != null && (modulePaused || record == null ||
+                    record.token != expectedToken || !record.state.sessionActive)) return false
             val newlyClaimed = systemOwnedAddresses.add(key)
-            presentationAdmissions[key] = NativeAdmission.SYSTEM
-            observedDevices.remove(key)
-            newlyClaimed to removeLocked(address)
+            val oldAdmission = presentationAdmissions.put(key, NativeAdmission.SYSTEM)
+            if (record != null && record.state.sessionActive &&
+                retainNativeOwnedDashboardSession(record.session.adapter)
+            ) {
+                dispatchReminder(record, record.state, record.batteryPolicy.suppress())
+                if (oldAdmission != NativeAdmission.SYSTEM) {
+                    record.state = record.state.copy(
+                        revision = record.state.revision + 1,
+                        retainedCasePercent = null,
+                    )
+                    lastRevisions[key] = record.state.revision
+                    retained = snapshotLocked(record.state, record.token).also { knownDevices[key] = it }
+                }
+                newlyClaimed to emptyList<Removal>()
+            } else {
+                // A previously active private channel must still be closed to yield to
+                // the system. The next physical connection may use a standard observer.
+                observedDevices.remove(key)
+                newlyClaimed to removeLocked(address)
+            }
         }
         finishRemovals(result.second)
+        retained?.let(::publish)
         if (result.first) {
             ModuleLog.debug(
                 COMPONENT,
-                "yielded to system ownership ${maskBluetoothAddress(address)}",
+                "native ownership; dashboard observer retained=${retained != null} address=${maskBluetoothAddress(address)}",
             )
         }
         return result.first
@@ -321,7 +337,8 @@ internal class EarbudConnectionManager(
             if (closed || batterySettings == settings) return
             batterySettings = settings
             sessions.mapNotNull { (key, record) ->
-                val notice = record.batteryPolicy.configure(settings)
+                val notice = if (key in systemOwnedAddresses) record.batteryPolicy.suppress()
+                    else record.batteryPolicy.configure(settings)
                 dispatchReminder(record, record.state, notice)
                 updateStateLocked(key, record, record.state.copy(
                     retainedCasePercent = retainedCaseFor(record, record.state),
@@ -375,8 +392,9 @@ internal class EarbudConnectionManager(
                 val key = normalizeAddress(observed.device.address)
                 val record = sessions[key]
                 record?.session?.updateDisabledAdapterIds(normalized)
-                val replacement = EarbudAdapterRegistry.select(
+                val replacement = selectDashboardAdapter(
                     identity = observed.identity,
+                    nativeOwned = key in systemOwnedAddresses,
                     disabledAdapterIds = normalized,
                     forcedAdapterId = forced[key],
                 )
@@ -429,7 +447,9 @@ internal class EarbudConnectionManager(
     ): Boolean {
         val target = synchronized(lifecycleLock) {
             if (modulePaused) return false
-            sessions[normalizeAddress(address)]?.takeIf {
+            val key = normalizeAddress(address)
+            if (key in systemOwnedAddresses && request !is StandardControlRequest.Refresh) return false
+            sessions[key]?.takeIf {
                 it.token == sessionToken &&
                     it.state.sessionActive &&
                     it.state.address.equals(address, ignoreCase = true)
@@ -472,7 +492,7 @@ internal class EarbudConnectionManager(
                 features = update.runtime.features,
             )
             val notice = when {
-                !projected.sessionActive || update.lifecycle.externalControlApp != null ->
+                key in systemOwnedAddresses || !projected.sessionActive || update.lifecycle.externalControlApp != null ->
                     record.batteryPolicy.suppress()
                 batteryObservations.isNotEmpty() ->
                     record.batteryPolicy.observe(
@@ -491,7 +511,8 @@ internal class EarbudConnectionManager(
 
     private fun retainedCaseFor(record: SessionRecord, state: EarbudState): Int? =
         record.batteryPolicy.retainedCasePercent(batterySettings).takeIf {
-            state.sessionActive && state.adapter?.formFactor == HeadsetFormFactor.TWS && !state.battery.case.available
+            normalizeAddress(record.session.address) !in systemOwnedAddresses &&
+                state.sessionActive && state.adapter?.formFactor == HeadsetFormFactor.TWS && !state.battery.case.available
         }
 
     private fun dispatchReminder(
