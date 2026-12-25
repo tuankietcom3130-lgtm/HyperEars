@@ -472,8 +472,10 @@ internal class NativePresentationRuntime(
         // component telemetry. The automatic gate still uses the real physical connection ID.
         val confirmed = checkNativeOwnership(record)
         if (record.metadata.replay) attemptPresentation(record, confirmed)
-        val focusEligible = RedmiFocusContract.eligible(record.state) &&
-            confirmed != NativeAdmission.UNKNOWN && confirmed == record.metadata.admission
+        // Focus is an opt-in notification of the authenticated private session, not a
+        // connection-presentation window. Native ownership resolution may be unavailable
+        // or temporarily out of sync without invalidating that session.
+        val focusEligible = RedmiFocusContract.eligible(record.state)
         if (settings.headsetDetailNotification && focusEligible && redmiFocus != null) {
             redmiFocus.update(record.state, record.session, record.metadata.connection.id, record.producer)
         } else if (record.active && confirmed == NativeAdmission.HYPEREARS &&

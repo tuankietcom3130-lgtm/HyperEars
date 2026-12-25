@@ -15,6 +15,19 @@ class RedmiFocusContractTest {
             protocolHandshake = ProtocolHandshakeState.CONFIRMED),
     )
 
+    @Test fun focusRequiresAuthenticatedPrivateSessionRatherThanPresentationAdmission() {
+        assertTrue(RedmiFocusContract.eligible(confirmed))
+        assertFalse(RedmiFocusContract.eligible(confirmed.copy(lifecycle = confirmed.lifecycle.copy(
+            privateTransport = PrivateTransportState.CONNECTING))))
+        assertFalse(RedmiFocusContract.hasLiveBattery(confirmed.copy(retainedCasePercent = 40)))
+        val observed = confirmed.copy(adapter = confirmed.adapter!!.copy(
+            batterySource = BatterySource.PRIVATE_PROTOCOL)).withFeature(BatteryFeatureState(
+            EarbudBattery(left = BatteryReading(0, false), right = BatteryReading(80, false))))
+        assertTrue(RedmiFocusContract.hasLiveBattery(observed))
+        assertFalse(RedmiFocusContract.hasLiveBattery(observed.copy(adapter =
+            observed.adapter!!.copy(batterySource = BatterySource.SYSTEM_AGGREGATE))))
+    }
+
     @Test fun cycleUsesConfirmedCurrentModeAndOnlyAdvertisedOptions() {
         assertEquals(NoiseMode.ANC, RedmiFocusContract.nextMode(confirmed.withNoiseMode(NoiseMode.OFF)))
         assertEquals(NoiseMode.TRANSPARENCY, RedmiFocusContract.nextMode(confirmed.withNoiseMode(NoiseMode.ANC)))

@@ -12,6 +12,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
 import android.os.Bundle
 import android.os.IBinder
@@ -68,7 +69,11 @@ internal class RedmiFocusNotification(private val context: Context) {
     fun update(state: EarbudState, session: String, connection: String, producer: IBinder) {
         val address = state.address ?: return
         if (!enabled() || !RedmiFocusContract.eligible(state) || !producer.isBinderAlive ||
-            !state.batteryForDisplay.let { it.left.available || it.right.available || it.case.available }) {
+            !RedmiFocusContract.hasLiveBattery(state)) {
+            ModuleLog.debug("RedmiFocus") {
+                "skipped enabled=${enabled()} eligible=${RedmiFocusContract.eligible(state)} " +
+                    "producer=${producer.isBinderAlive} privateBattery=${RedmiFocusContract.hasLiveBattery(state)}"
+            }
             remove(address)
             return
         }
@@ -82,17 +87,28 @@ internal class RedmiFocusNotification(private val context: Context) {
             old.state.noiseMode == state.noiseMode && old.state.adapter == state.adapter &&
             stock?.extras?.getString(RedmiFocusContract.MARKER) == record.token) return
         runCatching {
-            if (!notifications.areNotificationsEnabled()) return
+            if (!notifications.areNotificationsEnabled()) {
+                ModuleLog.debug("RedmiFocus", "Bluetooth host notifications disabled")
+                return
+            }
+            // Same device-specific channel as the working EarBudsGlobal Focus implementation.
+            // Reuse the stock channel when available, preserving the user's permissions.
             val channelId = stock?.channelId ?: tag(address)
             if (notifications.getNotificationChannel(channelId) == null) {
                 notifications.createNotificationChannel(NotificationChannel(channelId,
                     localizedText(R.string.headset_battery_notification), NotificationManager.IMPORTANCE_DEFAULT)
                     .apply { setSound(null, null); enableVibration(false); setShowBadge(false) })
             }
-            if (notifications.getNotificationChannel(channelId)?.importance == NotificationManager.IMPORTANCE_NONE) return
+            val channel = notifications.getNotificationChannel(channelId)
+            if (channel == null || channel.importance == NotificationManager.IMPORTANCE_NONE) {
+                ModuleLog.debug("RedmiFocus", "Focus channel unavailable or blocked")
+                return
+            }
             val enhanced = notification(record, channelId, stock) ?: return
             notifications.notify(tag(address), ID, enhanced)
-            ModuleLog.debug("RedmiFocus") { "posted address=${maskBluetoothAddress(address)}" }
+            ModuleLog.debug("RedmiFocus") {
+                "posted address=${maskBluetoothAddress(address)} channelImportance=${channel.importance}"
+            }
         }.onFailure { ModuleLog.warn("RedmiFocus", "publication failed", it) }
     }
 
@@ -126,8 +142,12 @@ internal class RedmiFocusNotification(private val context: Context) {
                 ?.takeIf { it.creatorPackage == ModuleContract.MODULE_PACKAGE && it.isImmutable }
         }.getOrNull()
         if (panel == null) ModuleLog.debug("RedmiFocus", "quick panel PendingIntent unavailable")
+        // Match the established Focus renderer: provide a self-contained bitmap, not a
+        // resource ID in the module package which SystemUI might not resolve in the host.
         val picture = runCatching {
-            Icon.createWithResource(ModuleContract.MODULE_PACKAGE, R.drawable.headset_redmi_buds_8_lite_case)
+            val resources = context.packageManager.getResourcesForApplication(ModuleContract.MODULE_PACKAGE)
+            BitmapFactory.decodeResource(resources, R.drawable.headset_redmi_buds_8_lite_case)
+                ?.let(Icon::createWithBitmap)
         }.getOrNull() ?: Icon.createWithResource(context, android.R.drawable.stat_sys_data_bluetooth)
         val actions = Bundle()
         val buttons = JSONArray()
@@ -157,7 +177,7 @@ internal class RedmiFocusNotification(private val context: Context) {
         return Notification.Builder(context, channelId)
             .setSmallIcon(stock?.smallIcon ?: Icon.createWithResource(context, android.R.drawable.stat_sys_data_bluetooth))
             .setLargeIcon(picture).setContentTitle(title).setContentText(body).setShowWhen(false)
-            .setVisibility(Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true).setOngoing(true)
+            .setVisibility(Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true)
             .setContentIntent(panel ?: stock?.contentIntent).addExtras(extras).build()
     }
 

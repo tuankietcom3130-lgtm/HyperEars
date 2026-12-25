@@ -18,7 +18,6 @@ import dev.hyperears.integration.BatterySource
 import dev.hyperears.integration.RedmiBuds8LiteAdapter
 import dev.hyperears.integration.EarbudIdentity
 import dev.hyperears.integration.EarbudState
-import dev.hyperears.integration.HeadsetFormFactor
 import dev.hyperears.integration.PrivateTransportState
 import dev.hyperears.integration.ProtocolHandshakeState
 import dev.hyperears.integration.SystemProfileState
@@ -303,7 +302,7 @@ internal class EarbudConnectionManager(
                 if (oldAdmission != NativeAdmission.SYSTEM) {
                     record.state = record.state.copy(
                         revision = record.state.revision + 1,
-                        retainedCasePercent = null,
+                        retainedCasePercent = retainedCaseFor(record, record.state),
                     )
                     lastRevisions[key] = record.state.revision
                     retained = snapshotLocked(record.state, record.token).also { knownDevices[key] = it }
@@ -509,16 +508,13 @@ internal class EarbudConnectionManager(
                 projected.adapter?.batterySource != BatterySource.PRIVATE_PROTOCOL) {
                 record.privateBatteryAtElapsedMs = null
             }
-            val notice = when {
-                key in systemOwnedAddresses || !projected.sessionActive || update.lifecycle.externalControlApp != null ->
-                    record.batteryPolicy.suppress()
-                batteryObservations.isNotEmpty() ->
-                    record.batteryPolicy.observe(
-                        batteryObservations, update.adapter.formFactor, batterySettings,
-                        allowReminders = batterySettings.remindersEnabled && BatteryReminderReceiver.canNotify(appContext),
-                    )
-                else -> null
-            }
+            val notice = observeSessionBattery(
+                record.batteryPolicy, projected, batteryObservations, batterySettings,
+                nativeOwned = key in systemOwnedAddresses,
+                allowReminders = {
+                    batterySettings.remindersEnabled && BatteryReminderReceiver.canNotify(appContext)
+                },
+            )
             dispatchReminder(record, projected, notice)
             updateStateLocked(key, record, projected.copy(
                 retainedCasePercent = retainedCaseFor(record, projected),
@@ -530,10 +526,10 @@ internal class EarbudConnectionManager(
     }
 
     private fun retainedCaseFor(record: SessionRecord, state: EarbudState): Int? =
-        record.batteryPolicy.retainedCasePercent(batterySettings).takeIf {
-            normalizeAddress(record.session.address) !in systemOwnedAddresses &&
-                state.sessionActive && state.adapter?.formFactor == HeadsetFormFactor.TWS && !state.battery.case.available
-        }
+        retainedCaseForDisplay(
+            record.batteryPolicy, state, batterySettings,
+            nativeOwned = normalizeAddress(record.session.address) in systemOwnedAddresses,
+        )
 
     private fun dispatchReminder(
         record: SessionRecord,

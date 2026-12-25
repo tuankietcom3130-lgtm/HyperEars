@@ -4,6 +4,7 @@ package dev.hyperears.presentation
 import android.app.PendingIntent
 import android.net.Uri
 import androidx.core.net.toUri
+import dev.hyperears.integration.BatterySource
 import dev.hyperears.integration.ControlOwnership
 import dev.hyperears.integration.EarbudState
 import dev.hyperears.integration.NoiseMode
@@ -21,7 +22,11 @@ internal object RedmiFocusContract {
     const val MARKER = "dev.hyperears.focus_token"
 
     fun eligible(state: EarbudState): Boolean = canPreviewNativeOwnedRedmi(state) &&
-        state.lifecycle.controlOwnership == ControlOwnership.MODULE
+        state.privateChannelConnected && state.lifecycle.controlOwnership == ControlOwnership.MODULE
+
+    fun hasLiveBattery(state: EarbudState): Boolean =
+        state.adapter?.batterySource == BatterySource.PRIVATE_PROTOCOL &&
+            state.battery.let { it.left.available || it.right.available || it.case.available }
 
     fun modes(state: EarbudState): List<NoiseMode> =
         listOf(NoiseMode.OFF, NoiseMode.ANC, NoiseMode.TRANSPARENCY)
