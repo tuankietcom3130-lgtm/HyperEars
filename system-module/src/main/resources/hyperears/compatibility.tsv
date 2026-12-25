@@ -1,4 +1,5 @@
 id	brand	model	aliases	adapters	form	evidence	battery	controls	source
+redmi-buds-8-lite	REDMI	REDMI Buds 8 Lite	01013A01|020101005A	redmi-buds-8-lite	TWS	REFERENCE_PROTOCOL	COMPONENT	noise_cancellation_off_ambient	https://github.com/tuankietcom3130-lgtm/EarBudsGlobal/blob/feff1f5ffc116062348951c85aca74c70b56c640/src/io/github/dalibuds/BudsSession.java
 vivo-tws-air3-pro	vivo / iQOO	vivo TWS Air3 Pro	-	vivo-tws-air3-pro	TWS	VERIFIED	COMPONENT	noise_cancellation_off_ambient	vivo-tws-air3-pro-protocol.md
 vivo-tws-3e	vivo / iQOO	vivo TWS 3e	-	vivo-tws-3e	TWS	PUBLIC_IMPLEMENTATION	COMPONENT	noise_cancellation_off_ambient	vivo-family-support.md
 vivo-tws-family	vivo / iQOO	@other_vivo_iqoo_tws	-	vivo-tws-family	TWS	FAMILY_PROBE	COMPONENT	noise_cancellation_off_ambient	vivo-family-support.md

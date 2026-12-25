@@ -6,6 +6,12 @@
 
 <!-- Generated with node tools/compatibility.mjs -->
 
+## REDMI
+
+| 型号 | 电量 | 模式 | 证据 |
+| --- | --- | --- | --- |
+| REDMI Buds 8 Lite | 组件电量 | 降噪 / 关闭 / 通透 | [参考协议](https://github.com/tuankietcom3130-lgtm/EarBudsGlobal/blob/feff1f5ffc116062348951c85aca74c70b56c640/src/io/github/dalibuds/BudsSession.java) |
+
 ## vivo / iQOO
 
 | 型号 | 电量 | 模式 | 证据 |
@@ -212,6 +218,7 @@
 
 | 品牌 | 目录条目 | 搜索词 |
 | --- | --- | --- |
+| REDMI | REDMI Buds 8 Lite | 01013A01、020101005A |
 | OnePlus / 一加 | Buds / Buds Pro 数字代际（经典 OPO） | OnePlus Buds Pro 2、OnePlus Buds Pro 3、OnePlus Buds 3、OnePlus Buds Pro、一加 Buds Pro 2 |
 | Bose | QuietComfort Headphones | QC Headphones、QC 4075 |
 | Bose | QuietComfort 35 / 35 II | QC35、QC35 II、Bose QuietComfort 35、Bose QuietComfort 35 II |

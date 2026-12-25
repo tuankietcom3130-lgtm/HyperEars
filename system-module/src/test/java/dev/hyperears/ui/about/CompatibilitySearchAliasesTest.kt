@@ -28,6 +28,8 @@ class CompatibilitySearchAliasesTest {
                 assertTrue(filterSupportBrands("Sony 抗風噪").isNotEmpty())
                 assertTrue(filterSupportBrands("Sony 風切り音低減").isNotEmpty())
                 assertTrue(filterSupportBrands("Sony 노이즈 캔슬링").isNotEmpty())
+                assertEquals("redmi-buds-8-lite", find("01013A01").id)
+                assertEquals(EvidenceLevel.REFERENCE_PROTOCOL, find("REDMI Buds 8 Lite").evidence)
                 assertEquals("samsung-galaxy-buds2-pro", find("SM-R510").id)
                 assertEquals("technics-eah-az80", find("Technics EAH-AZ80").id)
                 assertEquals(EvidenceLevel.ORIGINAL, find("Galaxy Buds2 Pro").evidence)
