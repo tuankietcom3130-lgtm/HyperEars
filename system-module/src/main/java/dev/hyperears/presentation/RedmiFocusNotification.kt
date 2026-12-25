@@ -127,9 +127,7 @@ internal class RedmiFocusNotification(private val context: Context) {
         }.getOrNull()
         if (panel == null) ModuleLog.debug("RedmiFocus", "quick panel PendingIntent unavailable")
         val picture = runCatching {
-            val res = context.packageManager.getResourcesForApplication(ModuleContract.MODULE_PACKAGE)
-            val art = res.getIdentifier("headset_redmi_buds_8_lite_case", "drawable", ModuleContract.MODULE_PACKAGE)
-            if (art != 0) Icon.createWithResource(ModuleContract.MODULE_PACKAGE, art) else null
+            Icon.createWithResource(ModuleContract.MODULE_PACKAGE, R.drawable.headset_redmi_buds_8_lite_case)
         }.getOrNull() ?: Icon.createWithResource(context, android.R.drawable.stat_sys_data_bluetooth)
         val actions = Bundle()
         val buttons = JSONArray()
