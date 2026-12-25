@@ -16,6 +16,7 @@ import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
 import android.os.Bundle
 import android.os.IBinder
+import androidx.annotation.StringRes
 import dev.hyperears.R
 import dev.hyperears.bridge.BroadcastIdentity
 import dev.hyperears.bridge.ModuleContract
@@ -23,7 +24,6 @@ import dev.hyperears.hook.ModuleLog
 import dev.hyperears.hook.maskBluetoothAddress
 import dev.hyperears.integration.EarbudState
 import dev.hyperears.integration.StandardControlRequest
-import dev.hyperears.localization.localizedText
 import dev.hyperears.settings.ModuleSettingsRuntime
 import org.json.JSONArray
 import org.json.JSONObject
@@ -38,6 +38,11 @@ internal class RedmiFocusNotification(private val context: Context) {
     )
     private val notifications = context.getSystemService(NotificationManager::class.java)
     private val records = ConcurrentHashMap<String, Record>()
+
+    // This object runs inside com.xiaomi.bluetooth, not HyperEarsApplication. Resolve
+    // strings from the installed module resources without invoking app-only appStrings.
+    private fun moduleText(@StringRes id: Int): String =
+        context.packageManager.getResourcesForApplication(ModuleContract.MODULE_PACKAGE).getString(id)
 
     init {
         context.registerReceiver(object : BroadcastReceiver() {
@@ -96,7 +101,7 @@ internal class RedmiFocusNotification(private val context: Context) {
             val channelId = stock?.channelId ?: tag(address)
             if (notifications.getNotificationChannel(channelId) == null) {
                 notifications.createNotificationChannel(NotificationChannel(channelId,
-                    localizedText(R.string.headset_battery_notification), NotificationManager.IMPORTANCE_DEFAULT)
+                    moduleText(R.string.headset_battery_notification), NotificationManager.IMPORTANCE_DEFAULT)
                     .apply { setSound(null, null); enableVibration(false); setShowBadge(false) })
             }
             val channel = notifications.getNotificationChannel(channelId)
@@ -128,9 +133,9 @@ internal class RedmiFocusNotification(private val context: Context) {
         val battery = state.batteryForDisplay
         fun percent(value: Int?) = value?.let { "$it%" } ?: "–"
         val title = state.deviceName?.takeIf(String::isNotBlank) ?: "REDMI Buds 8 Lite"
-        val body = "${localizedText(R.string.low_battery_left)} ${percent(battery.left.percent)} · " +
-            "${localizedText(R.string.low_battery_right)} ${percent(battery.right.percent)} · " +
-            "${localizedText(R.string.low_battery_case)} ${percent(battery.case.percent)}"
+        val body = "${moduleText(R.string.low_battery_left)} ${percent(battery.left.percent)} · " +
+            "${moduleText(R.string.low_battery_right)} ${percent(battery.right.percent)} · " +
+            "${moduleText(R.string.low_battery_case)} ${percent(battery.case.percent)}"
         val quit = action(record, DISCONNECT)
         val panel = runCatching {
             context.contentResolver.call(RedmiFocusContract.URI, RedmiFocusContract.PANEL, null,
@@ -156,10 +161,10 @@ internal class RedmiFocusNotification(private val context: Context) {
             buttons.put(JSONObject().put("type", 2).put("action", key).put("actionTitle", label))
         }
         if (RedmiFocusContract.nextMode(state) != null) {
-            add("key_anc_cycle", localizedText(R.string.focus_cycle_anc), action(record, CYCLE),
+            add("key_anc_cycle", moduleText(R.string.focus_cycle_anc), action(record, CYCLE),
                 android.R.drawable.ic_lock_silent_mode)
         }
-        add("key_disconnect", localizedText(R.string.focus_disconnect), quit, android.R.drawable.ic_delete)
+        add("key_disconnect", moduleText(R.string.focus_disconnect), quit, android.R.drawable.ic_delete)
         val text = JSONObject().put("title", title).put("content", body)
         val parameters = JSONObject().put("protocol", 1).put("enableFloat", false)
             .put("updatable", true).put("isShowNotification", true).put("ticker", title)
