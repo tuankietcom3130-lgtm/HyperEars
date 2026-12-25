@@ -19,12 +19,13 @@ internal data class NativeWindowRequest(
     val metadata: NativePresentationMetadata,
     val producer: IBinder,
     val kind: NativeWindowKind = NativeWindowKind.AIRPODS,
+    val manualPreview: Boolean = false,
 ) {
     fun forBinding(
         latest: NativeWindowRequest?,
         currentProducer: IBinder?,
     ): NativeWindowRequest? {
-        if (!state.sessionActive || metadata.admission != NativeAdmission.HYPEREARS ||
+        if (!allowsNativePresentation(state, metadata.admission, manualPreview) ||
             (currentProducer != null && currentProducer != producer)
         ) {
             return null
@@ -33,7 +34,8 @@ internal data class NativeWindowRequest(
         if (latest.producer != producer || latest.state.address != state.address || latest.kind != kind) return null
         // Native ownership is sticky for this physical connection, including an older snapshot.
         if (latest.metadata.connection == metadata.connection &&
-            latest.metadata.admission == NativeAdmission.SYSTEM) return null
+            latest.metadata.admission == NativeAdmission.SYSTEM &&
+            !allowsNativePresentation(latest.state, latest.metadata.admission, manualPreview)) return null
         // Revisions are monotonic per address within a producer, including session replacement.
         // The Activity can reach this process before its newer broadcast does.
         if (latest.state.revision < state.revision) return this
@@ -47,12 +49,14 @@ internal data class NativeWindowRequest(
         producer: IBinder,
     ): NativeWindowRequest? {
         if (state.address != this.state.address || producer != this.producer || session != this.session ||
-            metadata.connection != this.metadata.connection || metadata.admission == NativeAdmission.SYSTEM
+            metadata.connection != this.metadata.connection ||
+            (metadata.admission == NativeAdmission.SYSTEM &&
+                !allowsNativePresentation(state, metadata.admission, manualPreview))
         ) {
             return null
         }
         if (state.revision < this.state.revision) return this
-        if (metadata.admission != NativeAdmission.HYPEREARS || !state.sessionActive) return null
+        if (!allowsNativePresentation(state, metadata.admission, manualPreview)) return null
         return if (state.revision > this.state.revision) copy(state = state, metadata = metadata) else this
     }
 
@@ -62,6 +66,7 @@ internal data class NativeWindowRequest(
         private const val DEADLINE = "dev.hyperears.native_deadline"
         private const val ADDRESS = "dev.hyperears.native_address"
         private const val KIND = "dev.hyperears.native_window_kind"
+        private const val MANUAL_PREVIEW = "dev.hyperears.manual_preview"
 
         fun launch(context: Context, request: NativeWindowRequest, device: android.bluetooth.BluetoothDevice) {
             val projection = requireNotNull(NativeHeadsetProjection.from(request.state))
@@ -77,6 +82,7 @@ internal data class NativeWindowRequest(
                 .putExtra(DEADLINE, SystemClock.elapsedRealtime() + 5_000)
                 .putExtra(ADDRESS, projection.address)
                 .putExtra(KIND, request.kind.name)
+                .putExtra(MANUAL_PREVIEW, request.manualPreview)
                 .putExtra("android.bluetooth.device.extra.DEVICE", device)
                 .putExtra("headset_addresses", projection.address)
                 .putExtra("device_name_over_write", projection.name)
@@ -104,9 +110,10 @@ internal data class NativeWindowRequest(
             val producer = NativePresentationContract.producer(payload)?.takeIf { it.isBinderAlive } ?: return null
             val kind = intent.getStringExtra(KIND)?.let { value -> NativeWindowKind.entries.find { it.name == value } }
                 ?: if (!intent.hasExtra(KIND)) NativeWindowKind.AIRPODS else return null
-            if (!state.sessionActive || metadata.admission != NativeAdmission.HYPEREARS ||
+            val manualPreview = intent.getBooleanExtra(MANUAL_PREVIEW, false)
+            if (!allowsNativePresentation(state, metadata.admission, manualPreview) ||
                 state.address != (intent.getStringExtra(ADDRESS) ?: intent.getStringExtra("headset_addresses"))) return null
-            return NativeWindowRequest(id, state, session, metadata, producer, kind)
+            return NativeWindowRequest(id, state, session, metadata, producer, kind, manualPreview)
         }
     }
 }

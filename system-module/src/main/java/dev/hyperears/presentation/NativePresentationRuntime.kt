@@ -95,7 +95,8 @@ internal class NativePresentationRuntime(
                         Intent.ACTION_SCREEN_OFF -> windowBridge?.closeAll("screen off")
                         BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
                             val device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-                            if (device?.address?.let(records::get)?.active == true) {
+                            val record = device?.address?.let(records::get)
+                            if (record != null && (record.active || canPreviewNativeOwnedRedmi(record.state))) {
                                 windowBridge?.closeAll("Bluetooth disconnected")
                             }
                         }
@@ -250,7 +251,8 @@ internal class NativePresentationRuntime(
                     val record = address?.let(records::get)
                     request.forBinding(
                         latest = record?.let {
-                            NativeWindowRequest(request.id, it.state, it.session, it.metadata, it.producer, request.kind)
+                            NativeWindowRequest(request.id, it.state, it.session, it.metadata, it.producer,
+                                request.kind, request.manualPreview)
                         },
                         currentProducer = producer,
                     )
@@ -460,10 +462,14 @@ internal class NativePresentationRuntime(
             else -> return
         }
         val result = runCatching {
-            val record = records.values.lastOrNull { it.active }
-                ?: return@runCatching NativePresentationResult.NO_DEVICE
-            previewAdmissionResult(checkNativeOwnership(record, refresh = true), record.metadata.admission)
-                ?: present(record, mode, manual = true)
+            val record = records.values.lastOrNull {
+                it.active || canPreviewNativeOwnedRedmi(it.state)
+            } ?: return@runCatching if (records.values.any { it.state.sessionActive })
+                NativePresentationResult.SYSTEM_DEVICE else NativePresentationResult.NO_DEVICE
+            previewAdmissionResult(
+                checkNativeOwnership(record, refresh = true), record.metadata.admission,
+                allowNativeOwnedPreview = canPreviewNativeOwnedRedmi(record.state),
+            ) ?: present(record, mode, manual = true)
         }.getOrElse {
             ModuleLog.warn(TAG, "preview failed", it)
             NativePresentationResult.FAILED
@@ -528,8 +534,9 @@ internal class NativePresentationRuntime(
                     !record.producer.isBinderAlive || latest == null ||
                     latest.producer != record.producer || latest.session != record.session ||
                     latest.metadata.connection != record.metadata.connection ||
-                    latest.metadata.admission != NativeAdmission.HYPEREARS || !latest.state.sessionActive ||
-                    registrations?.read(p.address) != NativeAdmission.HYPEREARS
+                    !allowsNativePresentation(latest.state, latest.metadata.admission, manual) ||
+                    !allowsNativePresentation(latest.state,
+                        registrations?.read(p.address) ?: NativeAdmission.UNKNOWN, manual)
                 ) null else NativeHeadsetProjection.from(latest.state)
             } ?: NativePresentationResult.HOST_UNAVAILABLE
             NativePresentationTarget.POPUP -> {
@@ -546,7 +553,7 @@ internal class NativePresentationRuntime(
                     .also { handler.postDelayed(it, 5_000) }
                 runCatching { NativeWindowRequest.launch(context,
                     NativeWindowRequest(id, record.state, record.session, record.metadata, record.producer,
-                        windowKind), device)
+                        windowKind, manualPreview = manual), device)
                 }.getOrElse {
                     releaseWindow()
                     ModuleLog.warn(TAG, "popup launch failed", it)

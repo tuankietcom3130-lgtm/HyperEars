@@ -9,6 +9,9 @@ import dev.hyperears.integration.DeviceLifecycle
 import dev.hyperears.integration.EarbudBattery
 import dev.hyperears.integration.EarbudState
 import dev.hyperears.integration.StandardEarbudAdapter
+import dev.hyperears.integration.RedmiBuds8LiteAdapter
+import dev.hyperears.integration.PrivateTransportState
+import dev.hyperears.integration.ProtocolHandshakeState
 import dev.hyperears.integration.SystemProfileState
 import dev.hyperears.integration.withFeature
 import org.junit.Assert.assertEquals
@@ -52,6 +55,35 @@ class NativeWindowRequestTest {
         metadata = metadata,
         producer = producer,
     )
+
+    @Test
+    fun authenticatedNativeOwnedRedmiOnlyAllowsExplicitPreview() {
+        val base = request(60)
+        val nativeState = base.state.copy(
+            adapter = RedmiBuds8LiteAdapter().snapshot(),
+            lifecycle = DeviceLifecycle(
+                systemProfile = SystemProfileState.CONNECTED,
+                privateTransport = PrivateTransportState.CONNECTED,
+                protocolHandshake = ProtocolHandshakeState.CONFIRMED,
+            ),
+        )
+        val native = base.copy(state = nativeState,
+            metadata = metadata.copy(admission = NativeAdmission.SYSTEM))
+        assertNull(native.forBinding(null, producer))
+        val manual = native.copy(manualPreview = true)
+        assertSame(manual, manual.forBinding(null, producer))
+        val latest = manual.copy(state = nativeState.copy(revision = 2))
+        assertEquals(2L, requireNotNull(manual.forBinding(latest, producer)).state.revision)
+        assertNull(manual.updated(nativeState.copy(revision = 3, lifecycle = DeviceLifecycle()),
+            manual.session, manual.metadata, producer))
+        assertNull(manual.copy(state = nativeState.copy(adapter = StandardEarbudAdapter().snapshot()))
+            .forBinding(null, producer))
+        assertNull(manual.copy(state = nativeState.copy(lifecycle = nativeState.lifecycle.copy(
+            protocolHandshake = ProtocolHandshakeState.PENDING))).forBinding(null, producer))
+        assertNull(manual.forBinding(latest.copy(session = "session-replaced"), producer))
+        assertNull(previewAdmissionResult(NativeAdmission.SYSTEM, NativeAdmission.SYSTEM,
+            allowNativeOwnedPreview = canPreviewNativeOwnedRedmi(nativeState)))
+    }
 
     @Test
     fun batteryAcceptedAfterLaunchIsUsedBeforeTheFirstHostRead() {

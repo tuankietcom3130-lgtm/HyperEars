@@ -2,6 +2,8 @@ package dev.hyperears.presentation
 
 import androidx.annotation.StringRes
 import dev.hyperears.R
+import dev.hyperears.integration.EarbudState
+import dev.hyperears.integration.RedmiBuds8LiteAdapter
 import dev.hyperears.localization.localizedText
 
 internal data class NativeFlowState(
@@ -40,8 +42,29 @@ internal enum class NativePresentationResult(@StringRes private val messageRes: 
     val message: String get() = localizedText(messageRes)
 }
 
+/** A user-triggered preview is allowed for the authenticated, explicitly supported Redmi driver.
+ * This is not a native ownership claim and never authorizes automatic duplicate presentation.
+ */
+internal fun canPreviewNativeOwnedRedmi(state: EarbudState): Boolean =
+    state.sessionActive && state.connected && state.handshakeAccepted &&
+        state.modelId == RedmiBuds8LiteAdapter.ID
+
+internal fun allowsNativePresentation(
+    state: EarbudState,
+    admission: NativeAdmission,
+    manualPreview: Boolean,
+): Boolean = state.sessionActive && (
+    admission == NativeAdmission.HYPEREARS ||
+        (manualPreview && admission == NativeAdmission.SYSTEM && canPreviewNativeOwnedRedmi(state))
+    )
+
 /** A fresh host check requests the canonical Bluetooth update; it cannot forge a newer snapshot. */
-internal fun previewAdmissionResult(confirmed: NativeAdmission, published: NativeAdmission): NativePresentationResult? = when {
+internal fun previewAdmissionResult(
+    confirmed: NativeAdmission,
+    published: NativeAdmission,
+    allowNativeOwnedPreview: Boolean = false,
+): NativePresentationResult? = when {
+    allowNativeOwnedPreview && confirmed == NativeAdmission.SYSTEM && published == NativeAdmission.SYSTEM -> null
     confirmed == NativeAdmission.SYSTEM || published == NativeAdmission.SYSTEM -> NativePresentationResult.SYSTEM_DEVICE
     confirmed == NativeAdmission.UNKNOWN -> NativePresentationResult.OWNERSHIP_UNAVAILABLE
     published == NativeAdmission.UNKNOWN -> NativePresentationResult.SYNC_PENDING
