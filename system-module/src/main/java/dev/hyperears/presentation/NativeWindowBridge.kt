@@ -346,7 +346,9 @@ internal abstract class NativeWindowBridge(
         val defaults = HeadsetArtwork.defaultFor(p.form)
         @Suppress("UNCHECKED_CAST")
         val icons = NativeMembers.get(binding.controller, "mHeadsetIconDrawable") as Array<Drawable?>
-        icons.indices.forEach { icons[it] = artwork.load(p.artwork.headset, defaults.headset) }
+        val headsetDrawables = artwork.loadHeadsets(p.artwork.headset, defaults.headset, icons.size,
+            verifiedRedmi = canPreviewNativeOwnedRedmi(binding.state))
+        icons.indices.forEach { icons[it] = headsetDrawables[it] }
         NativeMembers.set(binding.controller, "mHeadsetBoxIconDrawable",
             artwork.load(p.artwork.chargingCase ?: HeadsetArtwork.EARBUDS.chargingCase!!,
                 HeadsetArtwork.EARBUDS.chargingCase!!))

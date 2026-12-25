@@ -36,11 +36,11 @@
 5. 验证浅色／深色背景、TWS／整机布局、缺少盒电量，以及混淆和资源压缩后的包。
 
 资源 ID 只允许 `headset_` 前缀和小写字母、数字、下划线。禁止文件路径、URL 和外部包资源。
-加载失败时逐项回退到当前设备形态的默认图，不影响协议会话。
+加载失败时逐项回退到当前设备形态的默认图，不影响协议会话。此分支已验证 REDMI 型号的本地缓存例外见文末。
 
 ## Android 加载边界
 
-`NativeArtworkLoader` 只从 HyperEars 已安装包加载资源，按需采样到最长边不超过 640 px，
+`NativeArtworkLoader` 通常从 HyperEars 已安装包加载资源（分支例外见文末），按需采样到最长边不超过 640 px，
 使用有内存上限的缓存，并为每个 View 创建独立 Drawable，避免共享 bounds 或状态。
 接受的源图尺寸为 1–4096 px。`headset_artwork_keep.xml` 保留通过名字解析的资源，
 因此贡献者不需要另外添加 R8 名称映射或资源注册表。
@@ -75,6 +75,13 @@ from EarBudsGlobal (branch `miuix-unified`, commit
 0.43 notes identify its source as a crop of a Xiaomi Settings screenshot
 provided by the device owner. The PNG is a lossless conversion of that
 image; Xiaomi retains ownership of the original artwork. The source has
-no matching standalone earbud artwork, so those slots retain the standard
-fallback. This fork-specific reference does not establish permission to
-redistribute Xiaomi artwork as an upstream HyperEars contribution.
+no bundled standalone earbud artwork. For authenticated REDMI sessions, the
+Xiaomi Bluetooth host may reuse an existing pair image from an exact model
+directory (01013A01 or 020101005A) inside its own device-protected
+`files/fc_resources` cache, following EarBudsGlobal v0.28 `MiLinkArtwork`.
+No network, writes, model identity changes or external package contexts.
+The search is bounded, excludes box, side-specific and unrelated files,
+validates decoded PNG/WebP dimensions and uses the original standard
+fallback when the image is missing. Actual cache contents vary by device.
+This fork-specific reference does not establish permission to redistribute
+Xiaomi artwork as an upstream HyperEars contribution.

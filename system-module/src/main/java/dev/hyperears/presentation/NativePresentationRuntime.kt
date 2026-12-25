@@ -56,6 +56,7 @@ internal class NativePresentationRuntime(
     private val gate = ConnectionPresentationGate()
     private val gateDecisions = mutableMapOf<String, Pair<String, String>>()
     private val redmiRetries = mutableMapOf<String, Runnable>()
+    private val stockRefreshAt = mutableMapOf<String, Long>()
     private val transientModes = setOf(HeadsetConnectionPresentation.SMART,
         HeadsetConnectionPresentation.BATTERY_POPUP, HeadsetConnectionPresentation.SYSTEM_HINT)
     private var ownershipStore: NativeOwnershipStore? = null
@@ -82,6 +83,27 @@ internal class NativePresentationRuntime(
 
     init {
         if (!uiProcess) {
+            runCatching {
+                StockRedmiIslandBattery(
+                    current = { address -> records[address]?.takeIf { it.producer.isBinderAlive }
+                        ?.let { it.state to it.metadata } },
+                    refresh = { address ->
+                        // The already-connected authenticated driver performs the refresh, not
+                        // a second private channel and never the native UI thread.
+                        handler.post {
+                            val now = SystemClock.elapsedRealtime()
+                            val prior = stockRefreshAt[address]
+                            if (prior != null && now - prior < 3_000L) return@post
+                            records[address]?.takeIf { it.producer.isBinderAlive && canAutoPresentRedmi(it.state) }
+                                ?.let {
+                                    stockRefreshAt[address] = now
+                                    BroadcastIdentity.send(context,
+                                        ModuleContract.control(StandardControlRequest.Refresh, address, it.session))
+                                }
+                        }
+                    },
+                ).also { configure(it, context.classLoader); it.install() }
+            }.onFailure { ModuleLog.warn(TAG, "stock Redmi island hook unavailable", it) }
             prepareHost()
         }
         context.registerReceiver(object : BroadcastReceiver() {
@@ -102,7 +124,10 @@ internal class NativePresentationRuntime(
                         BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
                             val device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
                             val record = device?.address?.let(records::get)
-                            device?.address?.let { redmiRetries.remove(it)?.let(handler::removeCallbacks) }
+                            device?.address?.let {
+                                redmiRetries.remove(it)?.let(handler::removeCallbacks)
+                                stockRefreshAt.remove(it)
+                            }
                             if (record != null && record.presentationCandidate) {
                                 windowBridge?.closeAll("Bluetooth disconnected")
                             }
@@ -333,6 +358,7 @@ internal class NativePresentationRuntime(
         if (!record.active) details?.remove(address)
         if (!record.presentationCandidate) {
             redmiRetries.remove(address)?.let(handler::removeCallbacks)
+            stockRefreshAt.remove(address)
             gateDecisions.remove(address)
             ownershipReadings.remove(address)
             // Retain the consumed connection through logical session replacement.
@@ -347,6 +373,7 @@ internal class NativePresentationRuntime(
         records.clear()
         registry.clear()
         gate.clear()
+        stockRefreshAt.clear()
         redmiRetries.values.forEach(handler::removeCallbacks)
         redmiRetries.clear()
         gateDecisions.clear()

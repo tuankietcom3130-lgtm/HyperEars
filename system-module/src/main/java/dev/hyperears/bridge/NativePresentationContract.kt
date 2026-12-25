@@ -20,6 +20,7 @@ internal object NativePresentationContract {
     private const val CONNECTED_AT = "native_connected_at"
     private const val ADMISSION = "native_admission"
     private const val REPLAY = "native_replay"
+    private const val PRIVATE_BATTERY_AT = "native_private_battery_at"
     private const val PRODUCER = "native_producer"
     private const val ADDRESS = "native_address"
     private const val SESSION = "native_session"
@@ -32,6 +33,7 @@ internal object NativePresentationContract {
             .putExtra(CONNECTED_AT, metadata.connection.connectedAtElapsedMs)
             .putExtra(ADMISSION, metadata.admission.name)
             .putExtra(REPLAY, metadata.replay)
+            .putExtra(PRIVATE_BATTERY_AT, metadata.privateBatteryAtElapsedMs ?: -1L)
             .putExtras(Bundle().apply { putBinder(PRODUCER, producer) })
 
     fun metadata(intent: Intent): NativePresentationMetadata? {
@@ -43,6 +45,7 @@ internal object NativePresentationContract {
             HeadsetConnection(id, intent.getLongExtra(CONNECTED_AT, -1)),
             admission,
             intent.getBooleanExtra(REPLAY, false),
+            intent.getLongExtra(PRIVATE_BATTERY_AT, -1L).takeIf { it >= 0L },
         )
     }
 

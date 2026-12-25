@@ -8,6 +8,22 @@ import dev.hyperears.integration.RedmiBuds8LiteAdapter
  * supplement real battery/ANC data for a native-owned headset.
  */
 internal object MiLinkTelemetryPolicy {
+    enum class QueryDisposition { IGNORE, OBSERVE_ONLY, SUPPLEMENT }
+
+    /** Only used at an actually invoked native-owned getter hook. Receipt observation does
+     * not confer authority to replace a system-owned identity or capability value. */
+    fun bluetoothGetterDisposition(state: EarbudState, methodName: String): QueryDisposition = when {
+        !allowsNativeOwnedTelemetry(state) -> QueryDisposition.IGNORE
+        allowsNativeGetter(methodName) && hasNativeGetterValue(state, methodName) -> QueryDisposition.SUPPLEMENT
+        else -> QueryDisposition.OBSERVE_ONLY
+    }
+
+    fun addressGetterDisposition(state: EarbudState, telemetry: Boolean): QueryDisposition = when {
+        !allowsNativeOwnedTelemetry(state) -> QueryDisposition.IGNORE
+        telemetry && hasConfirmedAnc(state) -> QueryDisposition.SUPPLEMENT
+        else -> QueryDisposition.OBSERVE_ONLY
+    }
+
     fun allowsNativeOwnedTelemetry(state: EarbudState): Boolean =
         state.modelId == RedmiBuds8LiteAdapter.ID && state.sessionActive && state.connected &&
             state.privateChannelConnected && state.handshakeAccepted

@@ -469,14 +469,15 @@ internal class MiLinkServiceHook : HookContext() {
                 rememberRuntimeOwner(className, instance)
                 captureContext(instance)
                 val adapter = adapterFor(device) ?: return@hookAfter
-                val nativeOwned = isSystemOwnedDevice(device)
-                if (nativeOwned && !MiLinkTelemetryPolicy.allowsNativeGetter(methodName)) {
-                    if (methodName == "getDeviceId") receipts.recordBridgeStage(device, methodName.bridgeStage())
-                    return@hookAfter
-                }
-                receipts.recordBridgeStage(device, methodName.bridgeStage())
-                if (nativeOwned && !MiLinkTelemetryPolicy.hasNativeGetterValue(stateFor(device), methodName)) {
-                    return@hookAfter
+                if (isSystemOwnedDevice(device)) {
+                    val disposition = MiLinkTelemetryPolicy.bluetoothGetterDisposition(stateFor(device), methodName)
+                    if (disposition == MiLinkTelemetryPolicy.QueryDisposition.IGNORE) return@hookAfter
+                    // This native method really ran. Observing its invocation must not imply
+                    // that HyperEars replaced the return value, or that the card was rendered.
+                    receipts.recordBridgeStage(device, methodName.bridgeStage())
+                    if (disposition == MiLinkTelemetryPolicy.QueryDisposition.OBSERVE_ONLY) return@hookAfter
+                } else {
+                    receipts.recordBridgeStage(device, methodName.bridgeStage())
                 }
                 value(device, adapter)?.let {
                     result = it
@@ -563,10 +564,17 @@ internal class MiLinkServiceHook : HookContext() {
             hookAfter(findMethod(className, methodName, String::class.java)) {
                 if (ModuleRuntimeGate.paused) return@hookAfter
                 val address = args[0] as? String ?: return@hookAfter
-                if (telemetry) {
-                    if (!isTelemetryTargetAddress(address)) return@hookAfter
-                } else if (!isTargetAddress(address)) return@hookAfter
-                receipts.recordBridgeStage(address, methodName.bridgeStage())
+                if (deviceOwnership.isSystemOwned(address)) {
+                    val disposition = MiLinkTelemetryPolicy.addressGetterDisposition(stateForAddress(address), telemetry)
+                    if (disposition == MiLinkTelemetryPolicy.QueryDisposition.IGNORE) return@hookAfter
+                    receipts.recordBridgeStage(address, methodName.bridgeStage())
+                    if (disposition == MiLinkTelemetryPolicy.QueryDisposition.OBSERVE_ONLY) return@hookAfter
+                } else {
+                    if (telemetry) {
+                        if (!isTelemetryTargetAddress(address)) return@hookAfter
+                    } else if (!isTargetAddress(address)) return@hookAfter
+                    receipts.recordBridgeStage(address, methodName.bridgeStage())
+                }
                 value(address)?.let { result = it }
             }
         }.onFailure {

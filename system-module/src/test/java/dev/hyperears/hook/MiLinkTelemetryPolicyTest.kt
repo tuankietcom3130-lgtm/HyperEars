@@ -60,6 +60,23 @@ class MiLinkTelemetryPolicyTest {
     }
 
     @Test
+    fun nativeOnlyQueriesAreObservedButNeverOverriddenForVerifiedRedmi() {
+        val observeOnly = MiLinkTelemetryPolicy.QueryDisposition.OBSERVE_ONLY
+        val ignore = MiLinkTelemetryPolicy.QueryDisposition.IGNORE
+        for (name in listOf("getDeviceId", "getDeviceRunInfo", "getWearStatus", "isLeAudio")) {
+            assertEquals(observeOnly, MiLinkTelemetryPolicy.bluetoothGetterDisposition(verified, name))
+            assertEquals(ignore, MiLinkTelemetryPolicy.bluetoothGetterDisposition(
+                verified.copy(adapter = StandardEarbudAdapter().snapshot()), name,
+            ))
+        }
+        // isMiTWS, isSupportAudioSwitch and getRingFindState are native-only address getters.
+        assertEquals(observeOnly, MiLinkTelemetryPolicy.addressGetterDisposition(verified, telemetry = false))
+        assertEquals(ignore, MiLinkTelemetryPolicy.addressGetterDisposition(
+            verified.copy(lifecycle = DeviceLifecycle()), telemetry = false,
+        ))
+    }
+
+    @Test
     fun nativeGetterRetainsOriginalValueUntilRealPrivateDataIsAvailable() {
         assertFalse(MiLinkTelemetryPolicy.hasNativeGetterValue(verified, "getBatteryLevel"))
         assertFalse(MiLinkTelemetryPolicy.hasNativeGetterValue(verified, "getAncState"))
@@ -77,5 +94,11 @@ class MiLinkTelemetryPolicyTest {
         assertTrue(MiLinkTelemetryPolicy.hasNativeGetterValue(measured, "getBatteryLevelCache"))
         assertTrue(MiLinkTelemetryPolicy.hasNativeGetterValue(measured, "getAncState"))
         assertFalse(MiLinkTelemetryPolicy.hasNativeGetterValue(measured, "getDeviceId"))
+        assertEquals(MiLinkTelemetryPolicy.QueryDisposition.SUPPLEMENT,
+            MiLinkTelemetryPolicy.bluetoothGetterDisposition(measured, "getBatteryLevel"))
+        assertEquals(MiLinkTelemetryPolicy.QueryDisposition.SUPPLEMENT,
+            MiLinkTelemetryPolicy.addressGetterDisposition(measured, telemetry = true))
+        assertEquals(MiLinkTelemetryPolicy.QueryDisposition.OBSERVE_ONLY,
+            MiLinkTelemetryPolicy.addressGetterDisposition(measured, telemetry = false))
     }
 }

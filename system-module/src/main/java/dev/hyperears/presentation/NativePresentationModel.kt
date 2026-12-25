@@ -19,6 +19,8 @@ data class NativePresentationMetadata(
     val connection: HeadsetConnection,
     val admission: NativeAdmission = NativeAdmission.UNKNOWN,
     val replay: Boolean = false,
+    /** Timestamp of an actual accepted private battery response, not a cached replay. */
+    val privateBatteryAtElapsedMs: Long? = null,
 )
 
 /** A read-only projection. Aggregate values copied into MiLink slots are not component telemetry. */

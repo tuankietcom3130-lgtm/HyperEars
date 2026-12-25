@@ -14,6 +14,8 @@ import dev.hyperears.integration.StandardControlRequest
 import dev.hyperears.integration.DeviceLifecycle
 import dev.hyperears.integration.AdapterSelection
 import dev.hyperears.integration.EarbudBattery
+import dev.hyperears.integration.BatterySource
+import dev.hyperears.integration.RedmiBuds8LiteAdapter
 import dev.hyperears.integration.EarbudIdentity
 import dev.hyperears.integration.EarbudState
 import dev.hyperears.integration.HeadsetFormFactor
@@ -54,6 +56,7 @@ internal class EarbudConnectionManager(
         val candidateAdapterId: String,
         var state: EarbudState,
         val batteryPolicy: BatteryReminderPolicy = BatteryReminderPolicy(),
+        var privateBatteryAtElapsedMs: Long? = null,
     )
 
     /** Physical connection facts retained while an integration adapter is disabled. */
@@ -124,7 +127,9 @@ internal class EarbudConnectionManager(
         val key = state.address?.let(::normalizeAddress)
         val connection = physicalConnections[key] ?: knownDevices[key]?.presentation?.connection
         return Snapshot(state, token, connection?.let {
-            NativePresentationMetadata(it, presentationAdmissions[key] ?: NativeAdmission.UNKNOWN)
+            NativePresentationMetadata(it, presentationAdmissions[key] ?: NativeAdmission.UNKNOWN,
+                privateBatteryAtElapsedMs = key?.let(sessions::get)?.takeIf { record -> record.token == token }
+                    ?.privateBatteryAtElapsedMs)
         })
     }
 
@@ -491,6 +496,19 @@ internal class EarbudConnectionManager(
                 lifecycle = update.lifecycle,
                 features = update.runtime.features,
             )
+            // Keep an independent observation timestamp for the exact driver/session. An unchanged
+            // real protocol response refreshes its age without inventing a new battery reading.
+            val freshPrivateBattery = projected.modelId == RedmiBuds8LiteAdapter.ID &&
+                projected.connected && projected.handshakeAccepted &&
+                projected.adapter?.batterySource == BatterySource.PRIVATE_PROTOCOL &&
+                batteryObservations.any { it.left.available || it.right.available }
+            if (freshPrivateBattery) {
+                record.privateBatteryAtElapsedMs = SystemClock.elapsedRealtime()
+            } else if (projected.modelId != RedmiBuds8LiteAdapter.ID ||
+                !projected.connected || !projected.handshakeAccepted ||
+                projected.adapter?.batterySource != BatterySource.PRIVATE_PROTOCOL) {
+                record.privateBatteryAtElapsedMs = null
+            }
             val notice = when {
                 key in systemOwnedAddresses || !projected.sessionActive || update.lifecycle.externalControlApp != null ->
                     record.batteryPolicy.suppress()
@@ -504,7 +522,9 @@ internal class EarbudConnectionManager(
             dispatchReminder(record, projected, notice)
             updateStateLocked(key, record, projected.copy(
                 retainedCasePercent = retainedCaseFor(record, projected),
-            ))
+            )) ?: if (freshPrivateBattery) {
+                snapshotLocked(record.state, record.token).also { knownDevices[key] = it }
+            } else null
         } ?: return
         publish(snapshot)
     }
