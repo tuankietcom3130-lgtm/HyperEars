@@ -4,6 +4,7 @@ package dev.hyperears.integration
  * Headsets deliberately reserved for platform-native integrations.
  *
  * This policy runs before the Adapter registry, including before the standard Bluetooth fallback.
+ * The native owner flag requires explicit evidence, never a Xiaomi/REDMI name heuristic.
  * Strong Apple AAP UUID evidence is preferred; the AirPods name marker is a conservative fallback
  * for devices whose SDP UUID cache is not populated when A2DP first connects.
  */
