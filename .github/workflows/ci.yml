@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, draft/redmi-milink-tws]
   pull_request:
     branches: [main]
   workflow_dispatch:
