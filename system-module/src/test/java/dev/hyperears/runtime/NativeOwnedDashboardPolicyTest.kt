@@ -46,6 +46,22 @@ class NativeOwnedDashboardPolicyTest {
     }
 
     @Test
+    fun renamedRedmiHeadsetHonorsExplicitModelSelection() {
+        val renamed = EarbudIdentity("keit's Buds", standardHeadset = true)
+        assertEquals(StandardEarbudAdapter.ID, selectDashboardAdapter(renamed, true, emptySet(), null)?.id)
+        val selected = requireNotNull(selectDashboardAdapter(renamed, true, emptySet(),
+            RedmiBuds8LiteAdapter.ID)?.create())
+        assertEquals(RedmiBuds8LiteAdapter.ID, selected.id)
+        assertTrue(retainNativeOwnedDashboardSession(selected))
+        assertTrue(selected.privateProtocolRequired)
+        assertFalse(selected.effectiveCapabilities().noiseControl)
+        assertEquals(StandardEarbudAdapter.ID, selectDashboardAdapter(renamed, true,
+            setOf(RedmiBuds8LiteAdapter.ID), RedmiBuds8LiteAdapter.ID)?.id)
+        assertNull(selectDashboardAdapter(EarbudIdentity("AirPods Pro", true), true,
+            emptySet(), RedmiBuds8LiteAdapter.ID))
+    }
+
+    @Test
     fun nativeObserverRespectsDisabledStandardAndAppleReservation() {
         assertNull(selectDashboardAdapter(redmi, true, setOf(StandardEarbudAdapter.ID), null))
         assertNull(selectDashboardAdapter(EarbudIdentity("AirPods Pro", true), true, emptySet(), null))

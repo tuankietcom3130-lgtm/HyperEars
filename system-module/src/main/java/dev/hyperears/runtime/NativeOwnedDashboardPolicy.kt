@@ -16,7 +16,7 @@ internal fun retainNativeOwnedDashboardSession(adapter: EarbudAdapter): Boolean 
     (adapter.id == StandardEarbudAdapter.ID && !adapter.privateProtocolRequired) ||
         allowsNativeOwnedPrivateControl(adapter)
 
-/** Use the exact Redmi model candidate only; all other native-owned devices are read-only observers. */
+/** Admit explicit Redmi selection or exact automatic match; other native devices remain passive. */
 internal fun selectDashboardAdapter(
     identity: EarbudIdentity,
     nativeOwned: Boolean,
@@ -24,10 +24,12 @@ internal fun selectDashboardAdapter(
     forcedAdapterId: String?,
 ): AdapterSelection? {
     val effectiveForced = if (!nativeOwned) forcedAdapterId else {
-        if (forcedAdapterId != StandardEarbudAdapter.ID &&
-            RedmiBuds8LiteAdapter.matchesRetailIdentity(identity) &&
-            RedmiBuds8LiteAdapter.ID !in disabledAdapterIds
-        ) RedmiBuds8LiteAdapter.ID else StandardEarbudAdapter.ID
+        // A user-selected model is a candidate even when the paired headset has
+        // been renamed. The protocol still verifies vendor/product before controls.
+        val redmiRequested = forcedAdapterId == RedmiBuds8LiteAdapter.ID ||
+            (forcedAdapterId == null && RedmiBuds8LiteAdapter.matchesRetailIdentity(identity))
+        if (redmiRequested && RedmiBuds8LiteAdapter.ID !in disabledAdapterIds)
+            RedmiBuds8LiteAdapter.ID else StandardEarbudAdapter.ID
     }
     return EarbudAdapterRegistry.select(identity, disabledAdapterIds, effectiveForced)
 }
