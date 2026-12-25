@@ -110,7 +110,7 @@
     <string name="force_adapter_summary">デバイスごとに試すプロトコルを指定します。</string>
     <string name="form_factor">デバイスの種類</string>
     <string name="generic_bluetooth_headset">汎用 Bluetooth イヤホン</string>
-    <string name="github_repository">github.com/silverpoetry/HyperEars</string>
+    <string name="github_repository">github.com/tuankietcom3130-lgtm/HyperEars</string>
     <string name="github_returned_http">GitHub の応答：HTTP %1$s</string>
     <string name="gnu_gpl_license">GNU GPL-3.0-only</string>
     <string name="headphones">ヘッドホン</string>
@@ -130,8 +130,8 @@
     <string name="honor_choice_earbuds_x5s_pro">荣耀亲选耳机 X5s Pro</string>
     <string name="huawei">HUAWEI</string>
     <string name="huazai_evo_pro">花再 Evo Pro</string>
-    <string name="hyperears_is_in_control">HyperEars で制御中</string>
-    <string name="hyperears_resumed_control">HyperEars での制御を再開</string>
+    <string name="hyperears_is_in_control">HyperBuds で制御中</string>
+    <string name="hyperears_resumed_control">HyperBuds での制御を再開</string>
     <string name="identification_evidence">判別方法</string>
     <string name="in_control">制御中</string>
     <string name="integrated_device_center">統合デバイスセンター</string>
@@ -154,7 +154,7 @@
     <string name="low_battery_headset">イヤホン</string>
     <string name="low_battery_left">左</string>
     <string name="low_battery_level">%1$s %2$d%%</string>
-    <string name="low_battery_permission_summary">HyperEars からのバッテリー残量低下の通知を許可します。</string>
+    <string name="low_battery_permission_summary">HyperBuds からのバッテリー残量低下の通知を許可します。</string>
     <string name="low_battery_right">右</string>
     <string name="low_battery_title">%1$sのバッテリー残量が少なくなっています</string>
     <string name="milink_process_responded">MiLink から応答がありました</string>
@@ -206,7 +206,7 @@
     <string name="off_ambient">オフ / 外音取り込み</string>
     <string name="oneplus">OnePlus / 一加</string>
     <string name="oneplus_buds_family">Buds / Buds Pro のナンバリングモデル（従来の OPO）</string>
-    <string name="open_hyperears">HyperEars を開く</string>
+    <string name="open_hyperears">HyperBuds を開く</string>
     <string name="open_source_licenses">オープンソースライセンス</string>
     <string name="open_system_settings">システム設定を開く</string>
     <string name="open_vendor_app">メーカーのアプリを開く</string>
@@ -299,7 +299,7 @@
     <string name="start_protocol_probe">プロトコルの検出を開始</string>
     <string name="state_revision">状態の更新番号</string>
     <string name="stop_vendor_apps">メーカーのアプリを停止</string>
-    <string name="stop_vendor_apps_summary">対応するメーカーのアプリを停止し、HyperEars での制御を再開します。</string>
+    <string name="stop_vendor_apps_summary">対応するメーカーのアプリを停止し、HyperBuds での制御を再開します。</string>
     <string name="super_island_only">スーパーアイランドのみ</string>
     <string name="swarmoo">SWARMOO / 贝壳王子</string>
     <string name="switch_interrupted">「%1$s」への切り替えが中断されました</string>

@@ -377,3 +377,13 @@ OnePlus 的核心三态与经典 RFCOMM 端点依据 #94 用户 zyanvan 的复�
   未发现明确许可证，仅核对另一路 BLE/型号方言边界，不引入源码。
 
 固定来源链接、适用范围及测试状态见[OnePlus OPO 协议说明](docs/oneplus-opo-protocol.md)。
+
+## HyperBuds fork branding and EarBudsGlobal
+
+HyperBuds 1.0.0 is a GPL-3.0-only fork of
+[silverpoetry/HyperEars](https://github.com/silverpoetry/HyperEars), retaining the original
+contributors and their copyright. The launcher vector is taken from the user-owned
+[EarBudsGlobal source](https://github.com/tuankietcom3130-lgtm/EarBudsGlobal/blob/feff1f5ffc116062348951c85aca74c70b56c640/app/src/main/res/drawable/ic_earbuds_global.xml)
+under GPL-3.0. EarBudsGlobal is also the reference for the verified Redmi Buds 8 Lite
+private protocol, connection status Island, and Focus layout. The local Xiaomi
+artwork reader uses installed device cache files; OEM firmware is not distributed.

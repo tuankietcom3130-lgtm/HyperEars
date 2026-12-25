@@ -74,8 +74,8 @@ jobs:
           version_name="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' system-module/build.gradle.kts | head -n 1)"
           test -n "$version_name"
           short_sha="$(git rev-parse --short=8 HEAD)"
-          apk_name="HyperEars-v${version_name}-${short_sha}-signed.apk"
-          artifact_name="HyperEars-v${version_name}-${short_sha}-signed"
+          apk_name="HyperBuds-v${version_name}-${short_sha}-signed.apk"
+          artifact_name="HyperBuds-v${version_name}-${short_sha}-signed"
           cp "$source_apk" "$apk_name"
           sha256sum "$apk_name" > "$apk_name.sha256"
 

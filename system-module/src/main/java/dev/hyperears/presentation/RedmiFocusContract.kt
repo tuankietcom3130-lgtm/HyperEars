@@ -10,8 +10,8 @@ internal object RedmiFocusContract {
     const val ADDRESS = "address"
     const val TOKEN = "token"
     const val COMMAND = "command"
-    const val ACTION = "dev.hyperears.action.FOCUS_CONTROL"
-    const val MARKER = "dev.hyperears.focus_token"
+    const val ACTION = "io.github.tuankietcom3130.hyperbuds.action.FOCUS_CONTROL"
+    const val MARKER = "io.github.tuankietcom3130.hyperbuds.focus_token"
 
     fun eligible(state: EarbudState): Boolean = canPreviewNativeOwnedRedmi(state) &&
         state.privateChannelConnected && state.lifecycle.controlOwnership == ControlOwnership.MODULE

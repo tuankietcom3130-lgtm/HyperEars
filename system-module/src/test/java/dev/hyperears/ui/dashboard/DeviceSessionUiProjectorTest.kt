@@ -194,7 +194,7 @@ class DeviceSessionUiProjectorTest {
     fun transportReadyProtocolsDoNotRequireAHandshakeEvent() {
         val card = project(state.copy(lifecycle = state.lifecycle.copy(protocolHandshake = ProtocolHandshakeState.NOT_REQUIRED)))
         assertTrue(requireNotNull(card.noiseControl).enabled)
-        assertEquals("HyperEars 接管中", card.connection.text)
+        assertEquals("HyperBuds 接管中", card.connection.text)
     }
 
     @Test
@@ -227,7 +227,7 @@ class DeviceSessionUiProjectorTest {
         val card = project(state.copy(adapter = confirmedAdapter.copy(
             transportKinds = setOf(TransportKind.GATT, TransportKind.RFCOMM),
         )))
-        assertEquals("HyperEars 接管中", card.connection.text)
+        assertEquals("HyperBuds 接管中", card.connection.text)
         assertEquals("RFCOMM / GATT", card.details.single { it.label == "候选通道" }.value)
     }
 

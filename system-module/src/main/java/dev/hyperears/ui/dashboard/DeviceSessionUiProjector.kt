@@ -234,7 +234,7 @@ object DeviceSessionUiProjector {
         add(DashboardInfoField(localizedText(R.string.candidate_channel), adapter?.transportSummary() ?: localizedText(R.string.undeclared)))
         add(DashboardInfoField(localizedText(R.string.channel_status), lifecycle.privateTransport.displayName()))
         add(DashboardInfoField(localizedText(R.string.protocol_confirmation), lifecycle.protocolHandshake.displayName()))
-        add(DashboardInfoField(localizedText(R.string.control_owner), lifecycle.externalControlApp?.displayName ?: "HyperEars"))
+        add(DashboardInfoField(localizedText(R.string.control_owner), lifecycle.externalControlApp?.displayName ?: "HyperBuds"))
         add(DashboardInfoField(localizedText(R.string.state_revision), state.revision.toString()))
         add(DashboardInfoField(localizedText(R.string.session_token), session.sessionToken))
     }

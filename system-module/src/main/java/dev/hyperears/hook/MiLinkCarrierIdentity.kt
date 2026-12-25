@@ -33,8 +33,8 @@ internal object MiLinkCarrierIdentity {
  * bundle. Generic headset behavior never depends on these keys.
  */
 internal object MiLinkPresentationContract {
-    const val SCHEMA_KEY = "dev.hyperears.presentation.schema"
-    const val PRESENTATION_KEY = "dev.hyperears.presentation.id"
+    const val SCHEMA_KEY = "io.github.tuankietcom3130.hyperbuds.presentation.schema"
+    const val PRESENTATION_KEY = "io.github.tuankietcom3130.hyperbuds.presentation.id"
     const val SCHEMA_VERSION = 1
 
     fun decode(

@@ -68,7 +68,7 @@ internal class MiLinkHeadsetSettingsNavigationBridge(
         val main = Handler(Looper.getMainLooper())
         started = true
         // The native click remains installed until a unique candidate is ready.
-        thread(name = "HyperEars-settings-dex") {
+        thread(name = "HyperBuds-settings-dex") {
             val start = SystemClock.elapsedRealtime()
             val found = runCatching { MiLinkHeadsetSettingsDexResolver.resolve(path, loader, serviceInfoClass) }
             val elapsed = SystemClock.elapsedRealtime() - start

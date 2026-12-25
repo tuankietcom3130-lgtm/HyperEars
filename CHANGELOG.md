@@ -4,6 +4,16 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-25
+
+- First HyperBuds release, based on the device-tested HyperEars #14 fork.
+- Independent application ID and release signing identity; original LSPosed scopes.
+- EarBudsGlobal launcher icon and Vietnamese interface.
+- Redmi Buds 8 Lite private battery and ANC, MiLink TWS card, retained case level,
+  native popup artwork, connection/disconnection Island, and shade-only Focus.
+
+Previous entries below are upstream HyperEars history.
+
 ## [5.0.0] - 2026-12-24
 
 ### 新增与改进
@@ -1061,7 +1071,7 @@ MOONDROP Pudding 实机适配；同时更新 Android、Kotlin 与 Gradle 构建�
 - 统一应用“关于”页、README 与兼容性矩阵的层级、证据、电量和噪声模式术语，使每项
   能力与当前 Adapter 声明和协议确认条件一致。
 
-## [1.0.0] - 2026-08-02
+## [HyperEars 1.0.0] - 2026-08-02
 
 ### Added
 
@@ -1190,7 +1200,8 @@ MOONDROP Pudding 实机适配；同时更新 Android、Kotlin 与 Gradle 构建�
 [1.3.0]: https://github.com/silverpoetry/HyperEars/releases/tag/v1.3.0
 [1.2.0]: https://github.com/silverpoetry/HyperEars/releases/tag/v1.2.0
 [1.1.0]: https://github.com/silverpoetry/HyperEars/releases/tag/v1.1.0
-[1.0.0]: https://github.com/silverpoetry/HyperEars/releases/tag/v1.0.0
+[HyperEars 1.0.0]: https://github.com/silverpoetry/HyperEars/releases/tag/v1.0.0
+[1.0.0]: https://github.com/tuankietcom3130-lgtm/HyperEars/tree/release/hyperbuds-v1.0.0
 [0.11.0]: https://github.com/silverpoetry/HyperEars/releases/tag/v0.11.0
 [0.10.4]: https://github.com/silverpoetry/HyperEars/releases/tag/v0.10.4
 [0.10.3]: https://github.com/silverpoetry/HyperEars/releases/tag/v0.10.3

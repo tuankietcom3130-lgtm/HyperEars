@@ -62,11 +62,11 @@ internal data class NativeWindowRequest(
 
     companion object {
         const val ACTIVITY = "com.android.bluetooth.ble.app.fastconnect.MiuiFastConnectActivity"
-        private const val PAYLOAD = "dev.hyperears.native_snapshot"
-        private const val DEADLINE = "dev.hyperears.native_deadline"
-        private const val ADDRESS = "dev.hyperears.native_address"
-        private const val KIND = "dev.hyperears.native_window_kind"
-        private const val MANUAL_PREVIEW = "dev.hyperears.manual_preview"
+        private const val PAYLOAD = "io.github.tuankietcom3130.hyperbuds.native_snapshot"
+        private const val DEADLINE = "io.github.tuankietcom3130.hyperbuds.native_deadline"
+        private const val ADDRESS = "io.github.tuankietcom3130.hyperbuds.native_address"
+        private const val KIND = "io.github.tuankietcom3130.hyperbuds.native_window_kind"
+        private const val MANUAL_PREVIEW = "io.github.tuankietcom3130.hyperbuds.manual_preview"
 
         fun launch(context: Context, request: NativeWindowRequest, device: android.bluetooth.BluetoothDevice) {
             val projection = requireNotNull(NativeHeadsetProjection.from(request.state))

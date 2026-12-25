@@ -11,11 +11,11 @@ import java.util.UUID
 
 /** Transport metadata for the existing accepted state, never an alternative battery/control bus. */
 internal object NativePresentationContract {
-    const val ACTION_ADMISSION = "dev.hyperears.action.NATIVE_ADMISSION"
-    const val ACTION_PREVIEW = "dev.hyperears.action.NATIVE_PREVIEW"
-    const val ACTION_PREVIEW_RESULT = "dev.hyperears.action.NATIVE_PREVIEW_RESULT"
-    const val ACTION_WINDOW = "dev.hyperears.action.NATIVE_WINDOW"
-    const val EXTRA_WINDOW = "dev.hyperears.native_window"
+    const val ACTION_ADMISSION = "io.github.tuankietcom3130.hyperbuds.action.NATIVE_ADMISSION"
+    const val ACTION_PREVIEW = "io.github.tuankietcom3130.hyperbuds.action.NATIVE_PREVIEW"
+    const val ACTION_PREVIEW_RESULT = "io.github.tuankietcom3130.hyperbuds.action.NATIVE_PREVIEW_RESULT"
+    const val ACTION_WINDOW = "io.github.tuankietcom3130.hyperbuds.action.NATIVE_WINDOW"
+    const val EXTRA_WINDOW = "io.github.tuankietcom3130.hyperbuds.native_window"
     private const val CONNECTION = "native_connection"
     private const val CONNECTED_AT = "native_connected_at"
     private const val ADMISSION = "native_admission"

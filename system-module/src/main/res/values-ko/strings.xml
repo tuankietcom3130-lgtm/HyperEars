@@ -110,7 +110,7 @@
     <string name="force_adapter_summary">기기의 프로토콜 탐색 경로를 선택합니다.</string>
     <string name="form_factor">기기 형태</string>
     <string name="generic_bluetooth_headset">일반 블루투스 이어폰</string>
-    <string name="github_repository">github.com/silverpoetry/HyperEars</string>
+    <string name="github_repository">github.com/tuankietcom3130-lgtm/HyperEars</string>
     <string name="github_returned_http">GitHub HTTP 응답 %1$s</string>
     <string name="gnu_gpl_license">GNU GPL-3.0-only</string>
     <string name="headphones">헤드폰</string>
@@ -130,8 +130,8 @@
     <string name="honor_choice_earbuds_x5s_pro">HONOR 선택 이어폰 X5s Pro</string>
     <string name="huawei">Huawei</string>
     <string name="huazai_evo_pro">화짜이 Evo Pro</string>
-    <string name="hyperears_is_in_control">HyperEars 제어 중</string>
-    <string name="hyperears_resumed_control">HyperEars 제어 재개</string>
+    <string name="hyperears_is_in_control">HyperBuds 제어 중</string>
+    <string name="hyperears_resumed_control">HyperBuds 제어 재개</string>
     <string name="identification_evidence">모델 판별 근거</string>
     <string name="in_control">제어 중</string>
     <string name="integrated_device_center">통합 기기 센터</string>
@@ -154,7 +154,7 @@
     <string name="low_battery_headset">이어폰</string>
     <string name="low_battery_left">왼쪽</string>
     <string name="low_battery_level">%1$s %2$d%%</string>
-    <string name="low_battery_permission_summary">HyperEars의 배터리 부족 알림을 허용합니다.</string>
+    <string name="low_battery_permission_summary">HyperBuds의 배터리 부족 알림을 허용합니다.</string>
     <string name="low_battery_right">오른쪽</string>
     <string name="low_battery_title">%1$s 배터리 부족</string>
     <string name="milink_process_responded">MiLink 프로세스 응답 확인</string>
@@ -206,7 +206,7 @@
     <string name="off_ambient">끄기 / 주변 소리</string>
     <string name="oneplus">OnePlus</string>
     <string name="oneplus_buds_family">Buds / Buds Pro 숫자 세대 (기존 OPO)</string>
-    <string name="open_hyperears">HyperEars 열기</string>
+    <string name="open_hyperears">HyperBuds 열기</string>
     <string name="open_source_licenses">오픈소스 라이선스</string>
     <string name="open_system_settings">시스템 설정 열기</string>
     <string name="open_vendor_app">제조사 앱 열기</string>
@@ -299,7 +299,7 @@
     <string name="start_protocol_probe">프로토콜 탐색 시작</string>
     <string name="state_revision">상태 리비전</string>
     <string name="stop_vendor_apps">제조사 앱 중지</string>
-    <string name="stop_vendor_apps_summary">지원하는 제조사 앱을 중지하고 HyperEars 제어를 복구합니다.</string>
+    <string name="stop_vendor_apps_summary">지원하는 제조사 앱을 중지하고 HyperBuds 제어를 복구합니다.</string>
     <string name="super_island_only">슈퍼 아일랜드만</string>
     <string name="swarmoo">SWARMOO</string>
     <string name="switch_interrupted">%1$s 전환 중단</string>

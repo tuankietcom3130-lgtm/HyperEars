@@ -134,7 +134,7 @@ MiLink 进程清空模块状态并回到原生处理；Android 的蓝牙配对�
 如果启用模块后系统界面或蓝牙进程持续崩溃：
 
 1. 使用 LSPosed 安全模式禁用模块；或
-2. 通过 ADB 卸载 `dev.hyperears`；或
+2. 通过 ADB 卸载 `io.github.tuankietcom3130.hyperbuds`；或
 3. 在恢复环境中按所用 root/LSPosed 方案禁用对应模块。
 
 恢复后请按 [问题排查](troubleshooting.md) 采集版本与崩溃信息，再提交 Issue。

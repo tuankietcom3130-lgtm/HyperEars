@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name" translatable="false">HyperEars</string>
+    <string name="app_name" translatable="false">HyperBuds</string>
 
     <string name="off">Off</string>
     <string name="about">About</string>
@@ -112,7 +112,7 @@
     <string name="force_adapter_summary">Select a protocol probe entry for the device.</string>
     <string name="form_factor">Form factor</string>
     <string name="generic_bluetooth_headset">Generic Bluetooth headset</string>
-    <string name="github_repository">github.com/silverpoetry/HyperEars</string>
+    <string name="github_repository">github.com/tuankietcom3130-lgtm/HyperEars</string>
     <string name="github_returned_http">GitHub returned HTTP %1$s</string>
     <string name="gnu_gpl_license">GNU GPL-3.0-only</string>
     <string name="headphones">Headphones</string>
@@ -132,8 +132,8 @@
     <string name="honor_choice_earbuds_x5s_pro">HONOR Choice Earbuds X5s Pro</string>
     <string name="huawei">Huawei</string>
     <string name="huazai_evo_pro">Huazai Evo Pro</string>
-    <string name="hyperears_is_in_control">HyperEars is in control</string>
-    <string name="hyperears_resumed_control">HyperEars resumed control</string>
+    <string name="hyperears_is_in_control">HyperBuds is in control</string>
+    <string name="hyperears_resumed_control">HyperBuds resumed control</string>
     <string name="identification_evidence">Identification evidence</string>
     <string name="in_control">In control</string>
     <string name="integrated_device_center">Integrated device center</string>
@@ -156,7 +156,7 @@
     <string name="low_battery_headset">Headset</string>
     <string name="low_battery_left">Left</string>
     <string name="low_battery_level">%1$s %2$d%%</string>
-    <string name="low_battery_permission_summary">Allow HyperEars to send low battery reminders.</string>
+    <string name="low_battery_permission_summary">Allow HyperBuds to send low battery reminders.</string>
     <string name="low_battery_right">Right</string>
     <string name="low_battery_title">%1$s low battery</string>
     <string name="milink_process_responded">MiLink process responded</string>
@@ -208,7 +208,7 @@
     <string name="off_ambient">Off / Ambient</string>
     <string name="oneplus">OnePlus</string>
     <string name="oneplus_buds_family">Buds / Buds Pro numbered generations (classic OPO)</string>
-    <string name="open_hyperears">Open HyperEars</string>
+    <string name="open_hyperears">Open HyperBuds</string>
     <string name="open_source_licenses">Open-source licenses</string>
     <string name="open_system_settings">Open system settings</string>
     <string name="open_vendor_app">Open vendor app</string>
@@ -301,7 +301,7 @@
     <string name="start_protocol_probe">Start protocol probe</string>
     <string name="state_revision">State revision</string>
     <string name="stop_vendor_apps">Stop vendor apps</string>
-    <string name="stop_vendor_apps_summary">Stop supported vendor apps and restore HyperEars control.</string>
+    <string name="stop_vendor_apps_summary">Stop supported vendor apps and restore HyperBuds control.</string>
     <string name="super_island_only">Super Island only</string>
     <string name="swarmoo">SWARMOO</string>
     <string name="switch_interrupted">%1$s switch interrupted</string>

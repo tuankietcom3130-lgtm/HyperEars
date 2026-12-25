@@ -50,27 +50,27 @@ internal val projectLinks = listOf(
     ProjectLink(
         titleRes = R.string.source_code,
         detailRes = R.string.github_repository,
-        url = "https://github.com/silverpoetry/HyperEars",
+        url = "https://github.com/tuankietcom3130-lgtm/HyperEars/tree/release/hyperbuds-v1.0.0",
     ),
     ProjectLink(
         titleRes = R.string.report_an_issue,
         detailRes = R.string.feedback_summary,
-        url = "https://github.com/silverpoetry/HyperEars/issues/new/choose",
+        url = "https://github.com/tuankietcom3130-lgtm/HyperEars/issues/new/choose",
     ),
     ProjectLink(
         titleRes = R.string.open_source_licenses,
         detailRes = R.string.gnu_gpl_license,
-        url = "https://github.com/silverpoetry/HyperEars/blob/main/LICENSE",
+        url = "https://github.com/tuankietcom3130-lgtm/HyperEars/blob/release/hyperbuds-v1.0.0/LICENSE",
     ),
     ProjectLink(
         titleRes = R.string.third_party_notices,
         detailRes = R.string.notices_summary,
-        url = "https://github.com/silverpoetry/HyperEars/blob/main/THIRD_PARTY_NOTICES.md",
+        url = "https://github.com/tuankietcom3130-lgtm/HyperEars/blob/release/hyperbuds-v1.0.0/THIRD_PARTY_NOTICES.md",
     ),
     ProjectLink(
         titleRes = R.string.privacy,
         detailRes = R.string.privacy_summary,
-        url = "https://github.com/silverpoetry/HyperEars/blob/main/PRIVACY.md",
+        url = "https://github.com/tuankietcom3130-lgtm/HyperEars/blob/release/hyperbuds-v1.0.0/PRIVACY.md",
     ),
 )
 

@@ -55,7 +55,7 @@ fun DashboardScreen(
     onRequestSessionHistory: (address: String, sessionToken: String) -> Unit,
     bottomContentPadding: Dp = 0.dp,
 ) {
-    HyperEarsPage(title = "HyperEars") { pagePadding, scrollBehavior ->
+    HyperEarsPage(title = "HyperBuds") { pagePadding, scrollBehavior ->
         LazyColumn(
             state = rememberLazyListState(),
             modifier = Modifier.fillMaxSize().padding(pagePadding).nestedScroll(scrollBehavior.nestedScrollConnection),

@@ -98,7 +98,7 @@ class UpdateCheckPreferences(context: Context) {
     )
 
     var automaticChecksEnabled: Boolean
-        get() = preferences.getBoolean(AUTOMATIC_CHECKS_ENABLED, true)
+        get() = preferences.getBoolean(AUTOMATIC_CHECKS_ENABLED, false)
         set(value) {
             preferences.edit { putBoolean(AUTOMATIC_CHECKS_ENABLED, value) }
         }
@@ -121,7 +121,7 @@ class GitHubReleaseChecker(
 ) {
     suspend fun check(currentVersion: String): UpdateCheckResult = withContext(Dispatchers.IO) {
         runCatching {
-            val release = fetchLatestRelease()
+            val release = fetchLatestRelease() ?: return@runCatching UpdateCheckResult.UpToDate
             if (VersionOrder.compare(release.version, currentVersion) > 0) {
                 UpdateCheckResult.Available(release)
             } else {
@@ -132,7 +132,7 @@ class GitHubReleaseChecker(
         }
     }
 
-    private fun fetchLatestRelease(): ReleaseInfo {
+    private fun fetchLatestRelease(): ReleaseInfo? {
         val connection = endpoint.openConnection() as HttpURLConnection
         return try {
             connection.requestMethod = "GET"
@@ -140,13 +140,14 @@ class GitHubReleaseChecker(
             connection.connectTimeout = NETWORK_TIMEOUT_MILLIS
             connection.readTimeout = NETWORK_TIMEOUT_MILLIS
             connection.setRequestProperty("Accept", "text/html")
-            connection.setRequestProperty("User-Agent", "HyperEars-Update-Checker")
+            connection.setRequestProperty("User-Agent", "HyperBuds-Update-Checker")
             val status = connection.responseCode
             if (status !in REDIRECT_STATUS_CODES) {
                 error(localizedText(R.string.github_returned_http, status))
             }
             val location = connection.getHeaderField("Location") ?: error(localizedText(R.string.release_url_missing))
             val resolved = endpoint.toURI().resolve(location).toString()
+            if (resolved == "https://github.com/tuankietcom3130-lgtm/HyperEars/releases") return null
             GitHubReleaseUrl.parse(resolved) ?: error(localizedText(R.string.invalid_release_url))
         } finally {
             connection.disconnect()
@@ -155,7 +156,7 @@ class GitHubReleaseChecker(
 
     private companion object {
         const val LATEST_RELEASE_URL =
-            "https://github.com/silverpoetry/HyperEars/releases/latest"
+            "https://github.com/tuankietcom3130-lgtm/HyperEars/releases/latest"
         const val NETWORK_TIMEOUT_MILLIS = 10_000
         val REDIRECT_STATUS_CODES = setOf(
             HttpURLConnection.HTTP_MOVED_PERM,
@@ -168,7 +169,7 @@ class GitHubReleaseChecker(
 }
 
 internal object GitHubReleaseUrl {
-    private const val RELEASE_PATH_PREFIX = "/silverpoetry/HyperEars/releases/tag/"
+    private const val RELEASE_PATH_PREFIX = "/tuankietcom3130-lgtm/HyperEars/releases/tag/"
 
     fun parse(value: String): ReleaseInfo? = runCatching {
         val uri = URI(value)

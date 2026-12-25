@@ -56,7 +56,7 @@ fun MiuixDashboardScreen(
     onRequestSessionHistory: (address: String, sessionToken: String) -> Unit,
     bottomContentPadding: Dp = 0.dp,
 ) {
-    MiuixHyperEarsPage(title = "HyperEars", bottom = bottomContentPadding) {
+    MiuixHyperEarsPage(title = "HyperBuds", bottom = bottomContentPadding) {
         item(key = "runtime") { MiuixRuntimeCard(uiState, onRefresh) }
         item(key = "devices") { MiuixSectionTitle(stringResource(R.string.devices)) }
         if (uiState.deviceCards.isEmpty()) {

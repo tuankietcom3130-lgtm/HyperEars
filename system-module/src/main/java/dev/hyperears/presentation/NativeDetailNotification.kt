@@ -154,10 +154,10 @@ internal class NativeDetailNotification(
     companion object {
         private const val TAG = "NativeDetail"
         private const val NOTIFICATION_ID = 10003
-        private const val CLICK_ACTION = "dev.hyperears.action.NATIVE_DETAIL_SETTINGS"
-        private const val EXTRA_TOKEN = "dev.hyperears.native_notification_token"
-        private const val EXTRA_ADDRESS = "dev.hyperears.native_notification_address"
+        private const val CLICK_ACTION = "io.github.tuankietcom3130.hyperbuds.action.NATIVE_DETAIL_SETTINGS"
+        private const val EXTRA_TOKEN = "io.github.tuankietcom3130.hyperbuds.native_notification_token"
+        private const val EXTRA_ADDRESS = "io.github.tuankietcom3130.hyperbuds.native_notification_address"
         private fun tag(address: String) = "BTHeadset$address"
-        private fun clickId(address: String, token: String) = "dev.hyperears.detail:$address:$token"
+        private fun clickId(address: String, token: String) = "io.github.tuankietcom3130.hyperbuds.detail:$address:$token"
     }
 }

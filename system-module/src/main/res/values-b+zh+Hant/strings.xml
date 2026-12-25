@@ -110,7 +110,7 @@
     <string name="force_adapter_summary">為指定裝置選擇通訊協定探測入口。</string>
     <string name="form_factor">裝置形態</string>
     <string name="generic_bluetooth_headset">通用藍牙耳機</string>
-    <string name="github_repository">github.com/silverpoetry/HyperEars</string>
+    <string name="github_repository">github.com/tuankietcom3130-lgtm/HyperEars</string>
     <string name="github_returned_http">GitHub 返回 HTTP %1$s</string>
     <string name="gnu_gpl_license">GNU GPL-3.0-only</string>
     <string name="headphones">頭戴式</string>
@@ -130,8 +130,8 @@
     <string name="honor_choice_earbuds_x5s_pro">榮耀親選耳機 X5s Pro</string>
     <string name="huawei">華為</string>
     <string name="huazai_evo_pro">花再 Evo Pro</string>
-    <string name="hyperears_is_in_control">HyperEars 接管中</string>
-    <string name="hyperears_resumed_control">HyperEars 恢復接管</string>
+    <string name="hyperears_is_in_control">HyperBuds 接管中</string>
+    <string name="hyperears_resumed_control">HyperBuds 恢復接管</string>
     <string name="identification_evidence">判型依據</string>
     <string name="in_control">接管中</string>
     <string name="integrated_device_center">融合裝置中心</string>
@@ -154,7 +154,7 @@
     <string name="low_battery_headset">耳機</string>
     <string name="low_battery_left">左耳</string>
     <string name="low_battery_level">%1$s %2$d%%</string>
-    <string name="low_battery_permission_summary">允許 HyperEars 發送低電量提醒。</string>
+    <string name="low_battery_permission_summary">允許 HyperBuds 發送低電量提醒。</string>
     <string name="low_battery_right">右耳</string>
     <string name="low_battery_title">%1$s 電量低</string>
     <string name="milink_process_responded">MiLink 程序已回應</string>
@@ -206,7 +206,7 @@
     <string name="off_ambient">關閉 / 通透</string>
     <string name="oneplus">OnePlus / 一加</string>
     <string name="oneplus_buds_family">Buds / Buds Pro 數字代際（經典 OPO）</string>
-    <string name="open_hyperears">開啟 HyperEars</string>
+    <string name="open_hyperears">開啟 HyperBuds</string>
     <string name="open_source_licenses">開放原始碼許可</string>
     <string name="open_system_settings">開啟系統設定</string>
     <string name="open_vendor_app">開啟廠商 App</string>
@@ -299,7 +299,7 @@
     <string name="start_protocol_probe">開始通訊協定探測</string>
     <string name="state_revision">狀態修訂</string>
     <string name="stop_vendor_apps">停止廠商 App</string>
-    <string name="stop_vendor_apps_summary">停止受支援的廠商 App，並恢復 HyperEars 控制。</string>
+    <string name="stop_vendor_apps_summary">停止受支援的廠商 App，並恢復 HyperBuds 控制。</string>
     <string name="super_island_only">僅超級島</string>
     <string name="swarmoo">SWARMOO / 貝殼王子</string>
     <string name="switch_interrupted">%1$s切換中斷</string>

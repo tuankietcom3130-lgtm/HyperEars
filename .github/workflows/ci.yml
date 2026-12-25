@@ -66,14 +66,14 @@ jobs:
           test -x "$apksigner"
           "$apksigner" verify --verbose --print-certs "$source_apk"
           mkdir -p test-apk
-          cp "$source_apk" test-apk/HyperEars-5.0.0-test.apk
-          (cd test-apk && sha256sum HyperEars-5.0.0-test.apk > HyperEars-5.0.0-test.apk.sha256)
+          cp "$source_apk" test-apk/HyperBuds-1.0.0-test.apk
+          (cd test-apk && sha256sum HyperBuds-1.0.0-test.apk > HyperBuds-1.0.0-test.apk.sha256)
 
       - name: Upload test APK
         if: github.repository == 'tuankietcom3130-lgtm/HyperEars'
         uses: actions/upload-artifact@v7
         with:
-          name: HyperEars-test-APK
+          name: HyperBuds-test-APK
           path: test-apk/*
           if-no-files-found: error
           compression-level: 0

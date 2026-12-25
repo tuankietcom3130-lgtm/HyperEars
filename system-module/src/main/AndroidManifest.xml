@@ -45,19 +45,19 @@
     </queries>
 
     <application
-        android:name=".HyperEarsApplication"
+        android:name="dev.hyperears.HyperEarsApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@drawable/ic_earbuds_global"
         android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher"
+        android:roundIcon="@drawable/ic_earbuds_global"
         android:localeConfig="@xml/locales_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.HyperEars">
 
         <activity
-            android:name=".MainActivity"
+            android:name="dev.hyperears.MainActivity"
             android:enableOnBackInvokedCallback="false"
             android:exported="true"
             android:launchMode="singleTask">
@@ -72,12 +72,12 @@
         </activity>
 
         <activity
-            android:name=".presentation.BatteryReminderSettingsActivity"
+            android:name="dev.hyperears.presentation.BatteryReminderSettingsActivity"
             android:exported="false"
             android:theme="@android:style/Theme.NoDisplay" />
 
         <receiver
-            android:name=".presentation.BatteryReminderReceiver"
+            android:name="dev.hyperears.presentation.BatteryReminderReceiver"
             android:exported="true"
             android:permission="android.permission.BLUETOOTH_PRIVILEGED" />
 

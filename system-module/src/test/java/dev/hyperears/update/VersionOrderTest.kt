@@ -26,10 +26,10 @@ class VersionOrderTest {
         assertEquals(
             ReleaseInfo(
                 version = "2.2.1",
-                pageUrl = "https://github.com/silverpoetry/HyperEars/releases/tag/v2.2.1",
+                pageUrl = "https://github.com/tuankietcom3130-lgtm/HyperEars/releases/tag/v2.2.1",
             ),
             GitHubReleaseUrl.parse(
-                "https://github.com/silverpoetry/HyperEars/releases/tag/v2.2.1",
+                "https://github.com/tuankietcom3130-lgtm/HyperEars/releases/tag/v2.2.1",
             ),
         )
         assertEquals(
@@ -41,7 +41,7 @@ class VersionOrderTest {
         assertEquals(
             null,
             GitHubReleaseUrl.parse(
-                "https://example.com/silverpoetry/HyperEars/releases/tag/v99.0.0",
+                "https://example.com/tuankietcom3130-lgtm/HyperEars/releases/tag/v99.0.0",
             ),
         )
     }

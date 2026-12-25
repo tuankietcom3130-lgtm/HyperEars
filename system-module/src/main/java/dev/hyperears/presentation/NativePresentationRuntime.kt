@@ -181,7 +181,7 @@ internal class NativePresentationRuntime(
     private fun prepareHost() {
         val withDetails = settings.headsetDetailNotification && !settings.modulePaused
         detailResolutionStarted = withDetails
-        thread(name = "HyperEars-native-host") {
+        thread(name = "HyperBuds-native-host") {
             NativeHostScan(context.applicationInfo.sourceDir).use { scan ->
                 resolveHost(scan)
                 if (withDetails) resolveDetails(scan)
@@ -439,7 +439,7 @@ internal class NativePresentationRuntime(
     private fun prepareDetails() {
         if (uiProcess || settings.modulePaused || !settings.headsetDetailNotification || detailResolutionStarted) return
         detailResolutionStarted = true
-        thread(name = "HyperEars-notification") {
+        thread(name = "HyperBuds-notification") {
             NativeHostScan(context.applicationInfo.sourceDir).use(::resolveDetails)
         }
     }

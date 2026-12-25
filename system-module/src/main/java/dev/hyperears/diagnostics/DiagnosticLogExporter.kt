@@ -29,7 +29,7 @@ internal data class DiagnosticReport(
     val appLog: String,
 ) {
     fun render(): String = buildString {
-        appendLine("HyperEars diagnostics")
+        appendLine("HyperBuds diagnostics")
         appendLine("Generated: $generatedAt")
         appendLine("Version: $version")
         appendLine("Device: $device")
@@ -40,14 +40,14 @@ internal data class DiagnosticReport(
         if (lsposedLog.isNotBlank()) {
             appendLine(lsposedLog.trim())
         } else if (lsposedError.isNullOrBlank()) {
-            appendLine("No HyperEars entries were found.")
+            appendLine("No HyperBuds entries were found.")
             appendLine("In LSPosed, disable \"禁用详细日志\" and enable \"输出日志到守护进程\".")
         }
         if (!lsposedError.isNullOrBlank()) {
             appendLine("LSPosed export error: ${lsposedError.trim()}")
         }
         appendLine()
-        appendLine("===== HyperEars app log =====")
+        appendLine("===== HyperBuds app log =====")
         appendLine(appLog.ifBlank { "No companion-app entries were recorded." }.trim())
     }
 }
@@ -55,7 +55,7 @@ internal data class DiagnosticReport(
 /** Exports filtered LSPosed daemon logs together with the companion application's bounded log. */
 internal object DiagnosticLogExporter {
     fun defaultFileName(): String =
-        "HyperEars-logs-${LocalDateTime.now().format(FILE_NAME_TIME_FORMAT)}.txt"
+        "HyperBuds-logs-${LocalDateTime.now().format(FILE_NAME_TIME_FORMAT)}.txt"
 
     suspend fun export(
         context: Context,
@@ -113,7 +113,7 @@ internal object DiagnosticLogExporter {
             [ -f "${'$'}f" ] || continue
             awk -v file="${'$'}f" '
               /^\[ / {
-                keep = index(${'$'}0, "[dev.hyperears,") > 0
+                keep = index(${'$'}0, "[io.github.tuankietcom3130.hyperbuds,") > 0
                 if (keep && !header) {
                   printf "\n===== %s =====\n", file
                   header = 1

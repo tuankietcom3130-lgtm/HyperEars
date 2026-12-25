@@ -321,7 +321,7 @@ internal abstract class NativeWindowBridge(
                 "asBinder" -> binder
                 "equals" -> instance === args?.get(0)
                 "hashCode" -> System.identityHashCode(instance)
-                "toString" -> "HyperEars.NativeWindow"
+                "toString" -> "HyperBuds.NativeWindow"
                 serviceContract.register -> { if (binding.active) binding.callback = args?.get(0); null }
                 serviceContract.unregister -> { binding.callback = null; null }
                 serviceContract.connectedState -> serviceContract.connectionState(binding.state.address, binding.active, args)

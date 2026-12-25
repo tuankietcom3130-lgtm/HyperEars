@@ -64,11 +64,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "dev.hyperears"
+        applicationId = "io.github.tuankietcom3130.hyperbuds"
         minSdk = 35
         targetSdk = 36
-        versionCode = 50000
-        versionName = "5.0.0"
+        versionCode = 1
+        versionName = "1.0.0"
     }
 
     signingConfigs {

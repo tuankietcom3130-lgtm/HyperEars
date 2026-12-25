@@ -110,7 +110,7 @@
     <string name="force_adapter_summary">Chọn giao thức để thăm dò thiết bị.</string>
     <string name="form_factor">Kiểu tai nghe</string>
     <string name="generic_bluetooth_headset">Tai nghe Bluetooth thông thường</string>
-    <string name="github_repository">github.com/silverpoetry/HyperEars</string>
+    <string name="github_repository">github.com/tuankietcom3130-lgtm/HyperEars</string>
     <string name="github_returned_http">GitHub trả về mã HTTP %1$s</string>
     <string name="gnu_gpl_license">GNU GPL-3.0-only</string>
     <string name="headphones">Tai nghe chụp tai</string>
@@ -130,8 +130,8 @@
     <string name="honor_choice_earbuds_x5s_pro">HONOR Choice Earbuds X5s Pro</string>
     <string name="huawei">Huawei</string>
     <string name="huazai_evo_pro">Huazai Evo Pro</string>
-    <string name="hyperears_is_in_control">HyperEars đang điều khiển</string>
-    <string name="hyperears_resumed_control">HyperEars đã khôi phục quyền điều khiển</string>
+    <string name="hyperears_is_in_control">HyperBuds đang điều khiển</string>
+    <string name="hyperears_resumed_control">HyperBuds đã khôi phục quyền điều khiển</string>
     <string name="identification_evidence">Căn cứ nhận diện</string>
     <string name="in_control">Đang điều khiển</string>
     <string name="integrated_device_center">Trung tâm thiết bị liên kết</string>
@@ -154,7 +154,7 @@
     <string name="low_battery_headset">Tai nghe</string>
     <string name="low_battery_left">Trái</string>
     <string name="low_battery_level">%1$s %2$d%%</string>
-    <string name="low_battery_permission_summary">Cho phép HyperEars gửi thông báo nhắc pin yếu.</string>
+    <string name="low_battery_permission_summary">Cho phép HyperBuds gửi thông báo nhắc pin yếu.</string>
     <string name="low_battery_right">Phải</string>
     <string name="low_battery_title">Pin %1$s yếu</string>
     <string name="milink_process_responded">Tiến trình MiLink đã phản hồi</string>
@@ -206,7 +206,7 @@
     <string name="off_ambient">Tắt / Xuyên âm</string>
     <string name="oneplus">OnePlus</string>
     <string name="oneplus_buds_family">Các thế hệ Buds / Buds Pro đánh số (OPO cổ điển)</string>
-    <string name="open_hyperears">Mở HyperEars</string>
+    <string name="open_hyperears">Mở HyperBuds</string>
     <string name="open_source_licenses">Giấy phép mã nguồn mở</string>
     <string name="open_system_settings">Mở cài đặt hệ thống</string>
     <string name="open_vendor_app">Mở ứng dụng của hãng</string>
@@ -299,7 +299,7 @@
     <string name="start_protocol_probe">Bắt đầu thăm dò giao thức</string>
     <string name="state_revision">Phiên bản trạng thái</string>
     <string name="stop_vendor_apps">Dừng ứng dụng của hãng</string>
-    <string name="stop_vendor_apps_summary">Dừng các ứng dụng hãng được hỗ trợ và khôi phục quyền điều khiển cho HyperEars.</string>
+    <string name="stop_vendor_apps_summary">Dừng các ứng dụng hãng được hỗ trợ và khôi phục quyền điều khiển cho HyperBuds.</string>
     <string name="super_island_only">Chỉ hiện Đảo động</string>
     <string name="swarmoo">SWARMOO</string>
     <string name="switch_interrupted">Chuyển sang %1$s bị gián đoạn</string>
