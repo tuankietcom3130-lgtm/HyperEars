@@ -52,6 +52,31 @@ jobs:
           :protocol-test:assembleDebug
           :system-module:lintRelease
           :system-module:assembleRelease
+          :system-module:assembleDebug
+
+      - name: Verify test APK
+        if: github.repository == 'tuankietcom3130-lgtm/HyperEars'
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_apk="system-module/build/outputs/apk/debug/system-module-debug.apk"
+          test -f "$source_apk"
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$apksigner"
+          "$apksigner" verify --verbose --print-certs "$source_apk"
+          mkdir -p test-apk
+          cp "$source_apk" test-apk/HyperEars-5.0.0-test.apk
+          (cd test-apk && sha256sum HyperEars-5.0.0-test.apk > HyperEars-5.0.0-test.apk.sha256)
+
+      - name: Upload test APK
+        if: github.repository == 'tuankietcom3130-lgtm/HyperEars'
+        uses: actions/upload-artifact@v7
+        with:
+          name: HyperEars-test-APK
+          path: test-apk/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
 
       - name: Upload reports on failure
         if: failure()
