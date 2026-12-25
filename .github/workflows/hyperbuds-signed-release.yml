@@ -1,0 +1,92 @@
+name: HyperBuds signed release
+
+on:
+  push:
+    branches: [release/hyperbuds-v1.0.0]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Test, lint, build and sign release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Check owner signing configuration
+        shell: bash
+        env:
+          HYPERBUDS_RELEASE_KEYSTORE_BASE64: ${{ secrets.HYPERBUDS_RELEASE_KEYSTORE_BASE64 }}
+          HYPERBUDS_RELEASE_PASSWORD: ${{ secrets.HYPERBUDS_RELEASE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$HYPERBUDS_RELEASE_KEYSTORE_BASE64" || { echo "Missing HyperBuds release keystore secret"; exit 1; }
+          test -n "$HYPERBUDS_RELEASE_PASSWORD" || { echo "Missing HyperBuds release password secret"; exit 1; }
+
+      - name: Run verification
+        run: >-
+          ./gradlew --no-daemon
+          testDebugUnitTest
+          :protocol-test:assembleDebug
+          :system-module:lintRelease
+          :system-module:assembleRelease
+      - name: Sign and verify owner release
+        id: signed
+        shell: bash
+        env:
+          HYPERBUDS_RELEASE_KEYSTORE_BASE64: ${{ secrets.HYPERBUDS_RELEASE_KEYSTORE_BASE64 }}
+          HYPERBUDS_RELEASE_PASSWORD: ${{ secrets.HYPERBUDS_RELEASE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keystore="$RUNNER_TEMP/hyperbuds-release.p12"
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$HYPERBUDS_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          source_apk="system-module/build/outputs/apk/release/system-module-release-unsigned.apk"
+          test -f "$source_apk"
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          tools_dir="$(dirname "$apksigner")"
+          test -x "$apksigner"
+          test -x "$tools_dir/zipalign"
+          version="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' system-module/build.gradle.kts | head -n 1)"
+          test -n "$version"
+          mkdir -p signed
+          aligned="$RUNNER_TEMP/hyperbuds-aligned.apk"
+          if "$tools_dir/zipalign" -c -P 16 4 "$source_apk"; then
+            cp "$source_apk" "$aligned"
+          else
+            "$tools_dir/zipalign" -f -P 16 4 "$source_apk" "$aligned"
+          fi
+          apk="signed/HyperBuds-${version}-release.apk"
+          "$apksigner" sign --min-sdk-version 23 --ks "$keystore" \
+            --ks-key-alias hyperbuds-release --ks-pass env:HYPERBUDS_RELEASE_PASSWORD \
+            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+            --v4-signing-enabled false --out "$apk" "$aligned"
+          verification="$("$apksigner" verify --min-sdk-version 23 --max-sdk-version 36 --verbose --print-certs "$apk")"
+          printf '%s\n' "$verification" | grep -E 'Verifies|Verified using|certificate SHA-256'
+          grep -q "certificate SHA-256 digest: 0ee25c4be383dcb63ecb7e4813241afb47d130c742959db44593add3f3ed9f86" <<< "$verification"
+          grep -q "Verified using v1 scheme .*: true" <<< "$verification"
+          grep -q "Verified using v2 scheme .*: true" <<< "$verification"
+          grep -q "Verified using v3 scheme .*: true" <<< "$verification"
+          "$apksigner" verify "$apk"
+          "$tools_dir/zipalign" -c -P 16 4 "$apk"
+          badging="$("$tools_dir/aapt2" dump badging "$apk")"
+          grep -Fq "package: name='io.github.tuankietcom3130.hyperbuds'" <<< "$badging"
+          grep -Fq "application-label:'HyperBuds'" <<< "$badging"
+          (cd signed && sha256sum "$(basename "$apk")" > "$(basename "$apk").sha256")
+          echo "artifact_name=HyperBuds-${version}-signed" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.signed.outputs.artifact_name }}
+          path: signed/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
