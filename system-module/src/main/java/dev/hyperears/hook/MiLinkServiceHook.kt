@@ -429,9 +429,10 @@ internal class MiLinkServiceHook : HookContext() {
                 captureContext(instance)
                 if (adapterFor(device) == null) return@hookBefore
                 receipts.recordBridgeStage(device, BridgeStage.CAPABILITIES_QUERIED)
-                // A native-owned device retains its own refresh operation. Supplement the
-                // published getters and callback stream instead of claiming its refresh result.
-                if (isSystemOwnedDevice(device)) return@hookBefore
+                // The authenticated Redmi compatibility card reuses this exact property
+                // refresh boundary, without taking over Bluetooth ownership or routing.
+                if (isSystemOwnedDevice(device) &&
+                    !MiLinkTelemetryPolicy.mayRefreshModuleCard(stateFor(device))) return@hookBefore
 
                 val listenerCount = MiLinkCallbacks.notifyProperties(
                     device = device,
@@ -524,8 +525,12 @@ internal class MiLinkServiceHook : HookContext() {
                         knownAddresses.remove(normalizeAddress(address))
                         headsetDetailExtension?.unbind(address)
                         rememberRuntimeOwner(className, instance)
-                        if (MiLinkTelemetryPolicy.allowsNativeOwnedTelemetry(candidateState) &&
-                            MiLinkDeviceOwnershipRegistry.isNativeAdmissionAccepted(result)) {
+                        if (MiLinkTelemetryPolicy.prefersModuleTwsCard(candidateState)) {
+                            // Preserve a native acceptance and system ownership; only a real
+                            // rejection can be supplemented for this authenticated model/card.
+                            if (MiLinkDeviceOwnershipRegistry.isNativeAdmissionRejected(result)) {
+                                result = MiLinkTelemetryPolicy.acceptedAdmissionLike(result)
+                            }
                             receipts.recordBridgeStage(device, BridgeStage.IDENTITY_QUERIED)
                         }
                         if (decision.systemOwnershipNewlyClaimed) {
@@ -542,7 +547,7 @@ internal class MiLinkServiceHook : HookContext() {
                         knownAddresses += normalizeAddress(address)
                         receipts.recordBridgeStage(device, BridgeStage.IDENTITY_QUERIED)
                         rememberRuntimeOwner(className, instance)
-                        result = NATIVE_HEADSET_SUPPORTED
+                        result = if (result is Boolean) true else NATIVE_HEADSET_SUPPORTED
                     }
 
                     MiLinkDeviceOwnershipRegistry.Owner.UNKNOWN -> Unit
@@ -565,7 +570,7 @@ internal class MiLinkServiceHook : HookContext() {
                 if (ModuleRuntimeGate.paused) return@hookAfter
                 val address = args[0] as? String ?: return@hookAfter
                 if (deviceOwnership.isSystemOwned(address)) {
-                    val disposition = MiLinkTelemetryPolicy.addressGetterDisposition(stateForAddress(address), telemetry)
+                    val disposition = MiLinkTelemetryPolicy.addressGetterDisposition(stateForAddress(address), telemetry, methodName)
                     if (disposition == MiLinkTelemetryPolicy.QueryDisposition.IGNORE) return@hookAfter
                     receipts.recordBridgeStage(address, methodName.bridgeStage())
                     if (disposition == MiLinkTelemetryPolicy.QueryDisposition.OBSERVE_ONLY) return@hookAfter
@@ -844,8 +849,11 @@ internal class MiLinkServiceHook : HookContext() {
 
     private fun isTargetAddress(address: String): Boolean {
         val normalized = normalizeAddress(address)
-        return !deviceOwnership.isSystemOwned(address) &&
-            (normalized in knownAddresses || ProcessStateStore.containsKnown(normalized))
+        return if (deviceOwnership.isSystemOwned(address)) {
+            MiLinkTelemetryPolicy.prefersModuleTwsCard(rawStateForAddress(address))
+        } else {
+            normalized in knownAddresses || ProcessStateStore.containsKnown(normalized)
+        }
     }
 
     private fun isTelemetryTargetAddress(address: String): Boolean =
@@ -944,6 +952,8 @@ internal class MiLinkServiceHook : HookContext() {
         val previousAdapter = adapterIdentity(previous)
         val telemetryNewlyReady = nativeOwned &&
             !MiLinkTelemetryPolicy.allowsNativeOwnedTelemetry(previous)
+        val carrierBecameReady = nativeOwned && MiLinkTelemetryPolicy.prefersModuleTwsCard(snapshot) &&
+            !MiLinkTelemetryPolicy.prefersModuleTwsCard(previous)
         val identityChanged =
             previous.modelId != snapshot.modelId ||
                 previous.address != snapshot.address
@@ -973,7 +983,7 @@ internal class MiLinkServiceHook : HookContext() {
                         previousAncSurface != currentAncSurface ||
                         previousAncState != currentAncState
                 )
-        if (!adapterChanged && !connectionChanged && !batteryChanged && !ancChanged) return
+        if (!adapterChanged && !connectionChanged && !batteryChanged && !ancChanged && !carrierBecameReady) return
 
         val address = snapshot.address ?: return
         val device = runCatching {
@@ -984,11 +994,18 @@ internal class MiLinkServiceHook : HookContext() {
         }.getOrNull() ?: return
 
         val updateTypes = buildSet {
-            if (batteryChanged || (!nativeOwned && (adapterChanged || identityChanged || connectionChanged))) {
+            if (batteryChanged || carrierBecameReady ||
+                (!nativeOwned && (adapterChanged || identityChanged || connectionChanged))) {
                 add(HEADSET_PROPERTY_CHANGED)
             }
             if (ancChanged || (!nativeOwned && identityChanged)) add(8)
         }
+        // For the native-owned Redmi, announce the new TWS carrier before the stock
+        // property callback reconstructs the headset card. Other models retain their order.
+        val carrierNotified = carrierBecameReady && MiLinkCallbacks.notify(
+            owners, device, deviceId = MiLinkCarrierIdentity.deviceId(adapter),
+            battery = null, anc = null, connected = null,
+        )
         val notified = MiLinkCallbacks.notifyProperties(
             device = device,
             updateTypes = updateTypes,
@@ -1002,7 +1019,7 @@ internal class MiLinkServiceHook : HookContext() {
             anc = if (ancChanged) currentAncState else null,
             connected = if (!nativeOwned && connectionChanged) snapshot.connected else null,
         )
-        if (snapshot.sessionActive && (callbacks || notified > 0)) {
+        if (snapshot.sessionActive && (carrierNotified || callbacks || notified > 0)) {
             receipts.recordBridgeStage(address, BridgeStage.RUNTIME_NOTIFIED)
         }
     }

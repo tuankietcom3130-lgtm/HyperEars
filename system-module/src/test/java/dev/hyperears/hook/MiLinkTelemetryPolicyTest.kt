@@ -44,11 +44,18 @@ class MiLinkTelemetryPolicyTest {
     }
 
     @Test
-    fun authenticatedTelemetryDoesNotTransferNativeOwnershipOrAllowIdentityOverrides() {
+    fun authenticatedCardDoesNotTransferNativeOwnershipOrOverrideUnrelatedCapabilities() {
         val registry = MiLinkDeviceOwnershipRegistry()
         val address = requireNotNull(verified.address)
         registry.observeNativeAdmission(address, 1, true)
         assertTrue(MiLinkTelemetryPolicy.allowsTelemetry(verified, registry.isSystemOwned(address)))
+        assertEquals(MiLinkDeviceOwnershipRegistry.Owner.SYSTEM, registry.owner(address))
+        assertTrue(MiLinkTelemetryPolicy.prefersModuleTwsCard(verified))
+        assertEquals(MiLinkCarrierIdentity.TWS_DEVICE_ID, MiLinkCarrierIdentity.deviceId(requireNotNull(verified.adapter)))
+        assertEquals(MiLinkTelemetryPolicy.QueryDisposition.SUPPLEMENT,
+            MiLinkTelemetryPolicy.bluetoothGetterDisposition(verified, "getDeviceId"))
+        assertEquals(MiLinkTelemetryPolicy.QueryDisposition.SUPPLEMENT,
+            MiLinkTelemetryPolicy.addressGetterDisposition(verified, telemetry = false, methodName = "isMiTWS"))
         assertEquals(MiLinkDeviceOwnershipRegistry.Owner.SYSTEM, registry.owner(address))
         for (name in listOf("getDeviceId", "getDeviceRunInfo", "getWearStatus", "isLeAudio", "isMiTWS",
             "isSupportAudioSwitch", "getRingFindState")) {
@@ -63,13 +70,13 @@ class MiLinkTelemetryPolicyTest {
     fun nativeOnlyQueriesAreObservedButNeverOverriddenForVerifiedRedmi() {
         val observeOnly = MiLinkTelemetryPolicy.QueryDisposition.OBSERVE_ONLY
         val ignore = MiLinkTelemetryPolicy.QueryDisposition.IGNORE
-        for (name in listOf("getDeviceId", "getDeviceRunInfo", "getWearStatus", "isLeAudio")) {
+        for (name in listOf("getDeviceRunInfo", "getWearStatus", "isLeAudio")) {
             assertEquals(observeOnly, MiLinkTelemetryPolicy.bluetoothGetterDisposition(verified, name))
             assertEquals(ignore, MiLinkTelemetryPolicy.bluetoothGetterDisposition(
                 verified.copy(adapter = StandardEarbudAdapter().snapshot()), name,
             ))
         }
-        // isMiTWS, isSupportAudioSwitch and getRingFindState are native-only address getters.
+        // isSupportAudioSwitch and getRingFindState are native-only address getters.
         assertEquals(observeOnly, MiLinkTelemetryPolicy.addressGetterDisposition(verified, telemetry = false))
         assertEquals(ignore, MiLinkTelemetryPolicy.addressGetterDisposition(
             verified.copy(lifecycle = DeviceLifecycle()), telemetry = false,
@@ -77,7 +84,23 @@ class MiLinkTelemetryPolicyTest {
     }
 
     @Test
+    fun onlyAuthenticatedModelUsesTwsCarrierAndAdmissionPreservesReturnType() {
+        val rejected = listOf(verified.copy(adapter = StandardEarbudAdapter().snapshot()),
+            verified.copy(lifecycle = verified.lifecycle.copy(protocolHandshake = ProtocolHandshakeState.PENDING)),
+            verified.copy(lifecycle = DeviceLifecycle()))
+        rejected.forEach {
+            assertFalse(MiLinkTelemetryPolicy.prefersModuleTwsCard(it))
+            assertEquals(MiLinkTelemetryPolicy.QueryDisposition.IGNORE,
+                MiLinkTelemetryPolicy.bluetoothGetterDisposition(it, "getDeviceId"))
+        }
+        assertEquals(true, MiLinkTelemetryPolicy.acceptedAdmissionLike(false))
+        assertEquals(1, MiLinkTelemetryPolicy.acceptedAdmissionLike(0))
+        assertEquals(null, MiLinkTelemetryPolicy.acceptedAdmissionLike(null))
+    }
+
+    @Test
     fun nativeGetterRetainsOriginalValueUntilRealPrivateDataIsAvailable() {
+        assertFalse(MiLinkTelemetryPolicy.mayRefreshModuleCard(verified))
         assertFalse(MiLinkTelemetryPolicy.hasNativeGetterValue(verified, "getBatteryLevel"))
         assertFalse(MiLinkTelemetryPolicy.hasNativeGetterValue(verified, "getAncState"))
         val adapter = requireNotNull(verified.adapter)
@@ -90,6 +113,7 @@ class MiLinkTelemetryPolicyTest {
             EarbudBattery(left = BatteryReading(95, false), right = BatteryReading(100, false),
                 case = BatteryReading(20, true)),
         )).withFeature(NoiseModeFeatureState(NoiseMode.OFF))
+        assertTrue(MiLinkTelemetryPolicy.mayRefreshModuleCard(measured))
         assertTrue(MiLinkTelemetryPolicy.hasNativeGetterValue(measured, "getBatteryLevel"))
         assertTrue(MiLinkTelemetryPolicy.hasNativeGetterValue(measured, "getBatteryLevelCache"))
         assertTrue(MiLinkTelemetryPolicy.hasNativeGetterValue(measured, "getAncState"))

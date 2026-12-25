@@ -2,10 +2,11 @@ package dev.hyperears.hook
 
 import dev.hyperears.integration.BatterySource
 import dev.hyperears.integration.EarbudState
+import dev.hyperears.integration.HeadsetFormFactor
 import dev.hyperears.integration.RedmiBuds8LiteAdapter
 
-/** Native identity and routing remain owned by MiLink. Only a verified private driver can
- * supplement real battery/ANC data for a native-owned headset.
+/** Native Bluetooth ownership and routing remain unchanged. Within MiLink only, a verified
+ * Redmi driver may use the existing TWS compatibility carrier and native three-state card.
  */
 internal object MiLinkTelemetryPolicy {
     enum class QueryDisposition { IGNORE, OBSERVE_ONLY, SUPPLEMENT }
@@ -14,14 +15,34 @@ internal object MiLinkTelemetryPolicy {
      * not confer authority to replace a system-owned identity or capability value. */
     fun bluetoothGetterDisposition(state: EarbudState, methodName: String): QueryDisposition = when {
         !allowsNativeOwnedTelemetry(state) -> QueryDisposition.IGNORE
+        methodName == "getDeviceId" && prefersModuleTwsCard(state) -> QueryDisposition.SUPPLEMENT
         allowsNativeGetter(methodName) && hasNativeGetterValue(state, methodName) -> QueryDisposition.SUPPLEMENT
         else -> QueryDisposition.OBSERVE_ONLY
     }
 
-    fun addressGetterDisposition(state: EarbudState, telemetry: Boolean): QueryDisposition = when {
+    fun addressGetterDisposition(
+        state: EarbudState, telemetry: Boolean, methodName: String = "",
+    ): QueryDisposition = when {
         !allowsNativeOwnedTelemetry(state) -> QueryDisposition.IGNORE
+        methodName == "isMiTWS" && prefersModuleTwsCard(state) -> QueryDisposition.SUPPLEMENT
         telemetry && hasConfirmedAnc(state) -> QueryDisposition.SUPPLEMENT
         else -> QueryDisposition.OBSERVE_ONLY
+    }
+
+    /** Only the card compatibility route changes, never the native ownership registry. */
+    fun prefersModuleTwsCard(state: EarbudState): Boolean =
+        allowsNativeOwnedTelemetry(state) && state.adapter?.formFactor == HeadsetFormFactor.TWS
+
+    fun mayRefreshModuleCard(state: EarbudState): Boolean =
+        prefersModuleTwsCard(state) && (hasPrivateBattery(state) || hasConfirmedAnc(state))
+
+    fun acceptedAdmissionLike(original: Any?): Any? = when (original) {
+        is Boolean -> true
+        is Int -> 1
+        is Long -> 1L
+        is Short -> 1.toShort()
+        is Byte -> 1.toByte()
+        else -> original
     }
 
     fun allowsNativeOwnedTelemetry(state: EarbudState): Boolean =
@@ -31,8 +52,8 @@ internal object MiLinkTelemetryPolicy {
     fun allowsTelemetry(state: EarbudState, systemOwned: Boolean): Boolean =
         if (systemOwned) allowsNativeOwnedTelemetry(state) else state.adapter != null
 
-    // Deliberately excludes getDeviceId, getDeviceRunInfo, getWearStatus, isLeAudio,
-    // routing, and other identity methods for native devices.
+    // Telemetry getters only. getDeviceId and isMiTWS are handled separately for the
+    // compatibility carrier; unrelated native capabilities/routing remain untouched.
     fun allowsNativeGetter(methodName: String): Boolean =
         methodName in setOf("getBatteryLevel", "getBatteryLevelCache", "getAncState")
 
