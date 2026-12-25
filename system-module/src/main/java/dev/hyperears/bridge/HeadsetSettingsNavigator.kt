@@ -1,5 +1,6 @@
 package dev.hyperears.bridge
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import dev.hyperears.hook.ModuleLog
@@ -17,9 +18,7 @@ internal class HeadsetSettingsNavigator(
         openSystemSettings = { address -> BluetoothDeviceSettings.open(context, address) },
         openVendorApp = { candidates -> launchVendorApp(context, candidates) },
         openHyperEars = {
-            launch(context, Intent(Intent.ACTION_MAIN)
-                .setClassName(ModuleContract.MODULE_PACKAGE, "dev.hyperears.MainActivity")
-                .addCategory(Intent.CATEGORY_LAUNCHER), ModuleContract.MODULE_PACKAGE)
+            launch(context, hyperEarsIntent(), ModuleContract.MODULE_PACKAGE)
         },
     )
 
@@ -27,27 +26,57 @@ internal class HeadsetSettingsNavigator(
     fun open(address: String, state: EarbudState?, target: MoreSettingsTarget): Boolean = when (target) {
         MoreSettingsTarget.SYSTEM_SETTINGS -> openSystemSettings(address)
         MoreSettingsTarget.VENDOR_APP -> {
-            val current = state?.takeIf { it.address == address }
-            val candidates = buildList {
-                current?.lifecycle?.externalControlApp?.let(::add)
-                current?.adapter?.controlApps?.let(::addAll)
-            }.distinctBy(ControlAppSpec::packageName)
+            val candidates = vendorCandidates(address, state)
             (candidates.isNotEmpty() && openVendorApp(candidates)) || openSystemSettings(address)
         }
         MoreSettingsTarget.HYPEREARS -> openHyperEars() || openSystemSettings(address)
     }
 
-    private companion object {
-        const val TAG = "HeadsetSettings"
+    companion object {
+        private const val TAG = "HeadsetSettings"
 
-        fun launchVendorApp(context: Context, candidates: List<ControlAppSpec>): Boolean {
+        private fun hyperEarsIntent(): Intent = Intent(Intent.ACTION_MAIN)
+            .setClassName(ModuleContract.MODULE_PACKAGE, "dev.hyperears.MainActivity")
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+
+        private fun vendorCandidates(address: String, state: EarbudState?): List<ControlAppSpec> {
+            val current = state?.takeIf { it.address == address }
+            return buildList {
+                current?.lifecycle?.externalControlApp?.let(::add)
+                current?.adapter?.controlApps?.let(::addAll)
+            }.distinctBy(ControlAppSpec::packageName)
+        }
+
+        /** The notification uses the same preference, vendor ordering and system fallback as
+         * More settings, but its immutable PendingIntent opens the destination directly. */
+        fun notificationIntent(context: Context, address: String, state: EarbudState?,
+            target: MoreSettingsTarget, identifier: String): PendingIntent? {
+            val candidates = buildList {
+                when (target) {
+                    MoreSettingsTarget.SYSTEM_SETTINGS -> Unit
+                    MoreSettingsTarget.VENDOR_APP -> vendorCandidates(address, state).forEach { app ->
+                        context.packageManager.getLaunchIntentForPackage(app.packageName)?.let(::add)
+                    }
+                    MoreSettingsTarget.HYPEREARS -> add(hyperEarsIntent())
+                }
+                add(BluetoothDeviceSettings.detailsIntent(address))
+                add(BluetoothDeviceSettings.listIntent())
+            }
+            val intent = candidates.firstOrNull { it.resolveActivity(context.packageManager) != null }
+                ?: return null
+            return PendingIntent.getActivity(context, 0, intent.setIdentifier(identifier)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        }
+
+        private fun launchVendorApp(context: Context, candidates: List<ControlAppSpec>): Boolean {
             val (app, intent) = candidates.firstNotNullOfOrNull { app ->
                 context.packageManager.getLaunchIntentForPackage(app.packageName)?.let { app to it }
             } ?: return false
             return launch(context, intent, app.packageName)
         }
 
-        fun launch(context: Context, intent: Intent, destination: String): Boolean = runCatching {
+        private fun launch(context: Context, intent: Intent, destination: String): Boolean = runCatching {
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
         }.onSuccess {
             ModuleLog.debug(TAG, "opened $destination")

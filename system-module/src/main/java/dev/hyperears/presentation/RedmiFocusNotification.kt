@@ -19,12 +19,14 @@ import android.os.IBinder
 import androidx.annotation.StringRes
 import dev.hyperears.R
 import dev.hyperears.bridge.BroadcastIdentity
+import dev.hyperears.bridge.HeadsetSettingsNavigator
 import dev.hyperears.bridge.ModuleContract
 import dev.hyperears.hook.ModuleLog
 import dev.hyperears.hook.maskBluetoothAddress
 import dev.hyperears.integration.EarbudState
 import dev.hyperears.integration.StandardControlRequest
 import dev.hyperears.settings.ModuleSettingsRuntime
+import dev.hyperears.settings.MoreSettingsTarget
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -34,7 +36,7 @@ import java.util.concurrent.ConcurrentHashMap
 internal class RedmiFocusNotification(private val context: Context) {
     private data class Record(
         val state: EarbudState, val session: String, val connection: String,
-        val producer: IBinder, val token: String,
+        val producer: IBinder, val token: String, val settingsTarget: MoreSettingsTarget,
     )
     private val notifications = context.getSystemService(NotificationManager::class.java)
     private val records = ConcurrentHashMap<String, Record>()
@@ -85,11 +87,12 @@ internal class RedmiFocusNotification(private val context: Context) {
         val old = records[address]
         val record = Record(state, session, connection, producer,
             old?.takeIf { it.session == session && it.connection == connection && it.producer == producer }?.token
-                ?: UUID.randomUUID().toString())
+                ?: UUID.randomUUID().toString(), ModuleSettingsRuntime.current.moreSettingsTarget)
         records[address] = record
         val stock = runCatching { visible(address) }.getOrNull()
         if (old != null && old.token == record.token && old.state.batteryForDisplay == state.batteryForDisplay &&
             old.state.noiseMode == state.noiseMode && old.state.adapter == state.adapter &&
+            old.settingsTarget == record.settingsTarget &&
             stock?.extras?.getString(RedmiFocusContract.MARKER) == record.token) return
         runCatching {
             if (!notifications.areNotificationsEnabled()) {
@@ -137,16 +140,10 @@ internal class RedmiFocusNotification(private val context: Context) {
             "${moduleText(R.string.low_battery_right)} ${percent(battery.right.percent)} · " +
             "${moduleText(R.string.low_battery_case)} ${percent(battery.case.percent)}"
         val quit = action(record, DISCONNECT)
-        val panel = runCatching {
-            context.contentResolver.call(RedmiFocusContract.URI, RedmiFocusContract.PANEL, null,
-                Bundle().apply {
-                    putString(RedmiFocusContract.ADDRESS, address)
-                    putString(RedmiFocusContract.SESSION, record.session)
-                    putParcelable(RedmiFocusContract.DISCONNECT, quit)
-                })?.getParcelable(RedmiFocusContract.PANEL, PendingIntent::class.java)
-                ?.takeIf { it.creatorPackage == ModuleContract.MODULE_PACKAGE && it.isImmutable }
-        }.getOrNull()
-        if (panel == null) ModuleLog.debug("RedmiFocus", "quick panel PendingIntent unavailable")
+        val settingsClick = runCatching {
+            HeadsetSettingsNavigator.notificationIntent(context, address, state, record.settingsTarget,
+                actionId(record, "settings"))
+        }.onFailure { ModuleLog.warn("RedmiFocus", "settings destination unavailable", it) }.getOrNull()
         // Match the established Focus renderer: provide a self-contained bitmap, not a
         // resource ID in the module package which SystemUI might not resolve in the host.
         val picture = runCatching {
@@ -166,10 +163,19 @@ internal class RedmiFocusNotification(private val context: Context) {
         }
         add("key_disconnect", moduleText(R.string.focus_disconnect), quit, android.R.drawable.ic_delete)
         val text = JSONObject().put("title", title).put("content", body)
+        // Xiaomi's documented dismissIsland flag hides the compact Island independently
+        // from isShowNotification. Also suppress initial/update float and omit bar/AOD hints.
+        val islandPic = JSONObject().put("type", 1).put("pic", PICTURE)
+        val hiddenIsland = JSONObject().put("dismissIsland", true)
+            .put("smallIslandArea", JSONObject().put("picInfo", islandPic))
+            .put("bigIslandArea", JSONObject()
+                .put("imageTextInfoLeft", JSONObject().put("type", 1).put("picInfo", islandPic)
+                    .put("textInfo", JSONObject().put("title", title)))
+                .put("textInfo", JSONObject().put("title", body)))
         val parameters = JSONObject().put("protocol", 1).put("enableFloat", false)
-            .put("updatable", true).put("isShowNotification", true).put("ticker", title)
+            .put("islandFirstFloat", false).put("updatable", true).put("isShowNotification", true)
+            .put("business", "buds_battery_focus").put("param_island", hiddenIsland)
             .put("baseInfo", JSONObject().put("type", 2).put("title", title).put("content", body))
-            .put("aodTitle", body).put("aodPic", PICTURE)
             .put("iconTextInfo", text.put("animIconInfo", JSONObject().put("type", 0).put("src", PICTURE)))
             .put("textButton", buttons)
         val extras = Bundle().apply {
@@ -183,7 +189,7 @@ internal class RedmiFocusNotification(private val context: Context) {
             .setSmallIcon(stock?.smallIcon ?: Icon.createWithResource(context, android.R.drawable.stat_sys_data_bluetooth))
             .setLargeIcon(picture).setContentTitle(title).setContentText(body).setShowWhen(false)
             .setVisibility(Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true)
-            .setContentIntent(panel ?: stock?.contentIntent).addExtras(extras).build()
+            .setContentIntent(settingsClick).addExtras(extras).build()
     }
 
     @SuppressLint("MissingPermission")
