@@ -154,8 +154,11 @@ internal object AndroidEarbudChannelFactory : EarbudChannelFactory {
         device: BluetoothDevice,
         endpoint: RfcommEndpointSpec,
     ): BluetoothSocket = when (endpoint) {
-        is RfcommEndpointSpec.ServiceUuid ->
+        is RfcommEndpointSpec.ServiceUuid -> if (endpoint.secure) {
             device.createRfcommSocketToServiceRecord(UUID.fromString(endpoint.uuid))
+        } else {
+            device.createInsecureRfcommSocketToServiceRecord(UUID.fromString(endpoint.uuid))
+        }
 
         is RfcommEndpointSpec.Channel -> {
             val methodName = if (endpoint.secure) {

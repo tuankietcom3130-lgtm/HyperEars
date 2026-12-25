@@ -3,6 +3,7 @@ package dev.hyperears.runtime
 import android.bluetooth.BluetoothClass
 import dev.hyperears.integration.EarbudAdapterRegistry
 import dev.hyperears.integration.PlatformReservedHeadsetPolicy
+import dev.hyperears.integration.RedmiBuds8LiteAdapter
 import dev.hyperears.integration.StandardEarbudAdapter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,7 +43,8 @@ class BluetoothEarbudIdentityTest {
             assertTrue(name, identity.standardHeadset)
             assertFalse(name, identity.nativeSystemEarbud)
             assertFalse(name, PlatformReservedHeadsetPolicy.reserves(identity))
-            assertEquals(name, StandardEarbudAdapter.ID, EarbudAdapterRegistry.select(identity)?.id)
+            val expected = if (name == "REDMI Buds 8 Lite") RedmiBuds8LiteAdapter.ID else StandardEarbudAdapter.ID
+            assertEquals(name, expected, EarbudAdapterRegistry.select(identity)?.id)
         }
     }
 

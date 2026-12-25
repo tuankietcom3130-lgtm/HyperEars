@@ -70,6 +70,7 @@ object EarbudAdapterRegistry {
     private data class GroupMetadata(val id: String, val displayName: String)
     private class Registration(val group: GroupMetadata, val definition: AdapterDefinition)
 
+    private val redmiGroup = GroupMetadata("redmi", "REDMI")
     private val vivoGroup = GroupMetadata("vivo", "vivo / iQOO")
     private val oppoGroup = GroupMetadata("oppo", "OPPO Enco")
     private val onePlusGroup = GroupMetadata("oneplus", "OnePlus / 一加")
@@ -97,6 +98,7 @@ object EarbudAdapterRegistry {
     private val standardGroup = GroupMetadata("standard", "标准蓝牙耳机")
 
     private val initialRegistrations: List<Registration> = buildList {
+        add(Registration(redmiGroup, RedmiBuds8LiteAdapter.definition))
         add(Registration(vivoGroup, VivoTwsAir3ProAdapter.definition))
         add(Registration(vivoGroup, VivoTws3eAdapter.definition))
         add(Registration(vivoGroup, VivoEarbudAdapter.definition))

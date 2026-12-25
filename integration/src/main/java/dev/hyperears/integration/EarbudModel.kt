@@ -379,6 +379,7 @@ sealed interface RfcommEndpointSpec : EarbudTransportSpec {
     data class ServiceUuid(
         val uuid: String,
         override val id: String,
+        val secure: Boolean = true,
     ) : RfcommEndpointSpec
 
     data class Channel(

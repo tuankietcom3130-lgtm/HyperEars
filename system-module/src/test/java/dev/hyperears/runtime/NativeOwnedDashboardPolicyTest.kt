@@ -2,6 +2,7 @@ package dev.hyperears.runtime
 
 import dev.hyperears.integration.EarbudIdentity
 import dev.hyperears.integration.OppoEarbudAdapter
+import dev.hyperears.integration.RedmiBuds8LiteAdapter
 import dev.hyperears.integration.StandardEarbudAdapter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -10,7 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeOwnedDashboardPolicyTest {
-    private val redmi = EarbudIdentity("REDMI Buds 8 Lite", standardHeadset = true)
+    private val redmi = EarbudIdentity("Xiaomi Buds 5 Pro", standardHeadset = true)
 
     @Test
     fun nativeOwnedStandardHeadsetRemainsVisibleWithoutPrivateControls() {
@@ -28,6 +29,20 @@ class NativeOwnedDashboardPolicyTest {
         val forced = requireNotNull(selectDashboardAdapter(redmi, false, emptySet(), OppoEarbudAdapter.ID)?.create())
         assertEquals(OppoEarbudAdapter.ID, forced.id)
         assertFalse(retainNativeOwnedDashboardSession(forced))
+    }
+
+    @Test
+    fun exactRedmiModelOwnsOnlyItsPrivateDashboardCandidate() {
+        val exact = EarbudIdentity("REDMI Buds 8 Lite", standardHeadset = true)
+        val selected = requireNotNull(selectDashboardAdapter(exact, true, emptySet(), null)?.create())
+        assertEquals(RedmiBuds8LiteAdapter.ID, selected.id)
+        assertTrue(retainNativeOwnedDashboardSession(selected))
+        assertTrue(allowsNativeOwnedPrivateControl(selected))
+        assertFalse(selected.effectiveCapabilities().noiseControl)
+        assertEquals(StandardEarbudAdapter.ID, selectDashboardAdapter(exact, true,
+            setOf(RedmiBuds8LiteAdapter.ID), null)?.id)
+        assertEquals(StandardEarbudAdapter.ID, selectDashboardAdapter(exact, true,
+            emptySet(), StandardEarbudAdapter.ID)?.id)
     }
 
     @Test

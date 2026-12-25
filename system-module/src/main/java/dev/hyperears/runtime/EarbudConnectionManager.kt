@@ -275,9 +275,8 @@ internal class EarbudConnectionManager(
     }
 
     /**
-     * Native ownership remains sticky and controls/presentation stay with HyperOS.
-     * A standard Bluetooth session is a read-only dashboard observer, so retain it
-     * while the actual audio profile is connected instead of reporting a disconnect.
+     * Native ownership remains sticky for presentation. Preserve standard observers
+     * and the explicitly supported Redmi dashboard driver; other private channels yield.
      */
     fun claimSystemOwnership(address: String): Boolean = claimSystemOwnership(address, expectedToken = null)
 
@@ -306,8 +305,8 @@ internal class EarbudConnectionManager(
                 }
                 newlyClaimed to emptyList<Removal>()
             } else {
-                // A previously active private channel must still be closed to yield to
-                // the system. The next physical connection may use a standard observer.
+                // Other private channels still yield to the system. The next physical
+                // connection may use a standard observer or the explicit Redmi model driver.
                 observedDevices.remove(key)
                 newlyClaimed to removeLocked(address)
             }
@@ -448,7 +447,8 @@ internal class EarbudConnectionManager(
         val target = synchronized(lifecycleLock) {
             if (modulePaused) return false
             val key = normalizeAddress(address)
-            if (key in systemOwnedAddresses && request !is StandardControlRequest.Refresh) return false
+            if (key in systemOwnedAddresses && request !is StandardControlRequest.Refresh &&
+                sessions[key]?.session?.adapter?.let(::allowsNativeOwnedPrivateControl) != true) return false
             sessions[key]?.takeIf {
                 it.token == sessionToken &&
                     it.state.sessionActive &&
