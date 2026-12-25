@@ -1,0 +1,52 @@
+<!-- MiLink reads these labels from the generated class-loader resources.
+     tools/validate-docs.mjs checks the cardText call sites. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <string name="active_noise_cancellation_ambient">Chống ồn chủ động ↔ Xuyên âm</string>
+    <string name="active_noise_cancellation_off">Chống ồn chủ động ↔ Tắt</string>
+    <string name="ambient_off">Xuyên âm ↔ Tắt</string>
+    <string name="answer_or_end_a_call">Trả lời hoặc kết thúc cuộc gọi</string>
+    <string name="both_ears">Cả hai tai</string>
+    <string name="call_controls">Điều khiển cuộc gọi</string>
+    <string name="current_spotify_external_setting">Hiện tại: Spotify (cài đặt bên ngoài)</string>
+    <string name="double_tap">Chạm hai lần</string>
+    <string name="edge_double_tap_volume">Chạm hai lần vào cạnh tai nghe để chỉnh âm lượng</string>
+    <string name="enable_touch_and_hold">Bật chạm và giữ</string>
+    <string name="enhanced">Tăng cường</string>
+    <string name="game_mode">Chế độ trò chơi</string>
+    <string name="go_back">Quay lại</string>
+    <string name="hold_left_earbud">Chạm giữ tai trái</string>
+    <string name="hold_right_earbud">Chạm giữ tai phải</string>
+    <string name="left">Trái</string>
+    <string name="left_decreases_right_increases">Tai trái giảm · Tai phải tăng</string>
+    <string name="left_switch_noise_control">Tai trái · Chuyển chế độ kiểm soát tiếng ồn</string>
+    <string name="master_switch">Công tắc chính</string>
+    <string name="media_controls">Điều khiển phát nhạc</string>
+    <string name="noise_control_switching_options">Tùy chọn chuyển chế độ kiểm soát tiếng ồn</string>
+    <string name="close_dialog">Đóng</string>
+    <string name="play_next_track">Bài tiếp theo</string>
+    <string name="play_or_pause">Phát hoặc tạm dừng</string>
+    <string name="play_previous_track">Bài trước</string>
+    <string name="reject_a_call">Từ chối cuộc gọi</string>
+    <string name="right">Phải</string>
+    <string name="right_switch_noise_control">Tai phải · Chuyển chế độ kiểm soát tiếng ồn</string>
+    <string name="selected_suffix">, đã chọn</string>
+    <string name="single_tap">Chạm một lần</string>
+    <string name="sound_effect">Hiệu ứng âm thanh</string>
+    <string name="standard">Tiêu chuẩn</string>
+    <string name="standard_mode">Chế độ tiêu chuẩn</string>
+    <string name="swimming">Bơi lội</string>
+    <string name="switch_noise_control">Chuyển chế độ kiểm soát tiếng ồn</string>
+    <string name="switch_noise_control_link">"Chuyển chế độ kiểm soát tiếng ồn  ›"</string>
+    <string name="touch_and_hold">Chạm và giữ</string>
+    <string name="touch_controls">Điều khiển cảm ứng</string>
+    <string name="touch_volume_controls">Chỉnh âm lượng bằng cảm ứng</string>
+    <string name="triple_tap">Chạm ba lần</string>
+    <string name="voice">Giọng nói</string>
+    <string name="voice_assistant">Trợ lý giọng nói</string>
+    <string name="voice_detection">Nhận diện giọng nói</string>
+    <string name="volume">Âm lượng</string>
+    <string name="volume_down">Giảm âm lượng</string>
+    <string name="volume_up">Tăng âm lượng</string>
+    <string name="waiting_for_headset_response">Đang chờ tai nghe phản hồi</string>
+    <string name="wind_noise_reduction">Giảm tiếng gió</string>
+</resources>

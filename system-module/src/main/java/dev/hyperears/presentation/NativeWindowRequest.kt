@@ -25,7 +25,7 @@ internal data class NativeWindowRequest(
         latest: NativeWindowRequest?,
         currentProducer: IBinder?,
     ): NativeWindowRequest? {
-        if (!allowsNativePresentation(state, metadata.admission, manualPreview) ||
+        if (!allowsNativePresentation(state, metadata.admission) ||
             (currentProducer != null && currentProducer != producer)
         ) {
             return null
@@ -35,7 +35,7 @@ internal data class NativeWindowRequest(
         // Native ownership is sticky for this physical connection, including an older snapshot.
         if (latest.metadata.connection == metadata.connection &&
             latest.metadata.admission == NativeAdmission.SYSTEM &&
-            !allowsNativePresentation(latest.state, latest.metadata.admission, manualPreview)) return null
+            !allowsNativePresentation(latest.state, latest.metadata.admission)) return null
         // Revisions are monotonic per address within a producer, including session replacement.
         // The Activity can reach this process before its newer broadcast does.
         if (latest.state.revision < state.revision) return this
@@ -51,12 +51,12 @@ internal data class NativeWindowRequest(
         if (state.address != this.state.address || producer != this.producer || session != this.session ||
             metadata.connection != this.metadata.connection ||
             (metadata.admission == NativeAdmission.SYSTEM &&
-                !allowsNativePresentation(state, metadata.admission, manualPreview))
+                !allowsNativePresentation(state, metadata.admission))
         ) {
             return null
         }
         if (state.revision < this.state.revision) return this
-        if (!allowsNativePresentation(state, metadata.admission, manualPreview)) return null
+        if (!allowsNativePresentation(state, metadata.admission)) return null
         return if (state.revision > this.state.revision) copy(state = state, metadata = metadata) else this
     }
 
@@ -111,7 +111,7 @@ internal data class NativeWindowRequest(
             val kind = intent.getStringExtra(KIND)?.let { value -> NativeWindowKind.entries.find { it.name == value } }
                 ?: if (!intent.hasExtra(KIND)) NativeWindowKind.AIRPODS else return null
             val manualPreview = intent.getBooleanExtra(MANUAL_PREVIEW, false)
-            if (!allowsNativePresentation(state, metadata.admission, manualPreview) ||
+            if (!allowsNativePresentation(state, metadata.admission) ||
                 state.address != (intent.getStringExtra(ADDRESS) ?: intent.getStringExtra("headset_addresses"))) return null
             return NativeWindowRequest(id, state, session, metadata, producer, kind, manualPreview)
         }

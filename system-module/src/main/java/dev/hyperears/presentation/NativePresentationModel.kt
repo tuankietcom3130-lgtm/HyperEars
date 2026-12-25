@@ -98,6 +98,7 @@ internal class ConnectionPresentationGate(private val freshnessMs: Long = 10_000
         metadata: NativePresentationMetadata,
         now: Long,
         onDecision: (String) -> Unit = {},
+        allowAuthenticatedNativeRedmi: Boolean = false,
         submit: () -> Boolean,
     ): Boolean {
         fun skip(reason: String): Boolean { onDecision(reason); return false }
@@ -114,7 +115,10 @@ internal class ConnectionPresentationGate(private val freshnessMs: Long = 10_000
         if (now - metadata.connection.connectedAtElapsedMs !in 0..freshnessMs) return skip("expired")
         if (metadata.connection.id in consumed) return skip("consumed")
         pending[metadata.connection.id] = metadata.connection.connectedAtElapsedMs
-        if (metadata.admission != NativeAdmission.HYPEREARS) return skip("admission-${metadata.admission}")
+        if (metadata.admission != NativeAdmission.HYPEREARS &&
+            !(metadata.admission == NativeAdmission.SYSTEM && allowAuthenticatedNativeRedmi)) {
+            return skip("admission-${metadata.admission}")
+        }
         if (!submit()) return skip("not-submitted")
         pending.remove(metadata.connection.id)
         consumed[metadata.connection.id] = metadata.connection.connectedAtElapsedMs

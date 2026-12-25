@@ -26,6 +26,7 @@ import dev.hyperears.hook.HookContext
 import dev.hyperears.hook.ModuleLog
 import dev.hyperears.hook.maskBluetoothAddress
 import dev.hyperears.integration.EarbudState
+import dev.hyperears.integration.RedmiBuds8LiteAdapter
 import dev.hyperears.integration.StandardControlRequest
 import dev.hyperears.settings.HeadsetConnectionPresentation
 import dev.hyperears.settings.ModuleSettingsRuntime
@@ -42,6 +43,8 @@ internal class NativePresentationRuntime(
     private data class Record(val state: EarbudState, val session: String,
         val metadata: NativePresentationMetadata, val producer: IBinder) {
         val active: Boolean get() = state.sessionActive && metadata.admission != NativeAdmission.SYSTEM
+        val presentationCandidate: Boolean get() = state.sessionActive &&
+            (active || state.modelId == RedmiBuds8LiteAdapter.ID)
     }
     private val handler = Handler(Looper.getMainLooper())
     private val registry = DeviceStateRegistry()
@@ -52,6 +55,9 @@ internal class NativePresentationRuntime(
     private val records = ConcurrentHashMap<String, Record>()
     private val gate = ConnectionPresentationGate()
     private val gateDecisions = mutableMapOf<String, Pair<String, String>>()
+    private val redmiRetries = mutableMapOf<String, Runnable>()
+    private val transientModes = setOf(HeadsetConnectionPresentation.SMART,
+        HeadsetConnectionPresentation.BATTERY_POPUP, HeadsetConnectionPresentation.SYSTEM_HINT)
     private var ownershipStore: NativeOwnershipStore? = null
     private val hostAvailability = NativeHostAvailability()
     private val ownershipReadings = NativeAdmissionCache()
@@ -96,7 +102,8 @@ internal class NativePresentationRuntime(
                         BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
                             val device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
                             val record = device?.address?.let(records::get)
-                            if (record != null && (record.active || canPreviewNativeOwnedRedmi(record.state))) {
+                            device?.address?.let { redmiRetries.remove(it)?.let(handler::removeCallbacks) }
+                            if (record != null && record.presentationCandidate) {
                                 windowBridge?.closeAll("Bluetooth disconnected")
                             }
                         }
@@ -125,6 +132,8 @@ internal class NativePresentationRuntime(
             }
             if (updated.modulePaused || old.headsetConnectionPresentation != updated.headsetConnectionPresentation) {
                 windowBridge?.closeAll("settings changed")
+                redmiRetries.values.forEach(handler::removeCallbacks)
+                redmiRetries.clear()
             }
             if (updated.modulePaused || !updated.headsetDetailNotification) details?.clear()
             prepareDetails()
@@ -321,10 +330,11 @@ internal class NativePresentationRuntime(
         val record = Record(accepted, token, metadata, nextProducer)
         records[address] = record
         windowBridge?.update(accepted, token, metadata, nextProducer)
-        if (!record.active) {
+        if (!record.active) details?.remove(address)
+        if (!record.presentationCandidate) {
+            redmiRetries.remove(address)?.let(handler::removeCallbacks)
             gateDecisions.remove(address)
             ownershipReadings.remove(address)
-            details?.remove(address)
             // Retain the consumed connection through logical session replacement.
             return
         }
@@ -337,13 +347,15 @@ internal class NativePresentationRuntime(
         records.clear()
         registry.clear()
         gate.clear()
+        redmiRetries.values.forEach(handler::removeCallbacks)
+        redmiRetries.clear()
         gateDecisions.clear()
         ownershipReadings.clear()
         releaseWindow()
     }
 
     private fun nativeOwnershipChanged(key: String?) {
-        records.values.filter(Record::active).forEach { record ->
+        records.values.filter(Record::presentationCandidate).forEach { record ->
             val address = record.state.address ?: return@forEach
             if (NativeOwnershipStore.affects(address, key)) {
                 ownershipReadings.remove(address)
@@ -417,30 +429,34 @@ internal class NativePresentationRuntime(
 
     @SuppressLint("MissingPermission")
     private fun render(record: Record, allowTransient: Boolean) {
-        if (uiProcess || settings.modulePaused || !record.active) return
+        if (uiProcess || settings.modulePaused || !record.presentationCandidate) return
         val p = NativeHeadsetProjection.from(record.state) ?: return
-        if (record.metadata.replay || record.metadata.admission != NativeAdmission.HYPEREARS) {
-            attemptPresentation(record)
-        }
-        if (checkNativeOwnership(record) != NativeAdmission.HYPEREARS) return
-        if (record.metadata.admission != NativeAdmission.HYPEREARS) return
-        val device = context.getSystemService(BluetoothManager::class.java)?.adapter?.getRemoteDevice(p.address) ?: return
-        if (settings.headsetDetailNotification) {
-            runCatching { details?.update(p, device, record.metadata.connection.id) }
+
+        // Read actual admission, but keep native-owned Redmi eligible to use its confirmed
+        // component telemetry. The automatic gate still uses the real physical connection ID.
+        val confirmed = checkNativeOwnership(record)
+        if (record.metadata.replay) attemptPresentation(record, confirmed)
+        if (record.active && confirmed == NativeAdmission.HYPEREARS &&
+            record.metadata.admission == NativeAdmission.HYPEREARS && settings.headsetDetailNotification) {
+            val device = context.getSystemService(BluetoothManager::class.java)?.adapter
+                ?.getRemoteDevice(p.address)
+            if (device != null) runCatching { details?.update(p, device, record.metadata.connection.id) }
                 .onFailure { ModuleLog.warn(TAG, "detail notification update failed", it) }
         }
         if (!allowTransient || record.metadata.replay ||
-            settings.headsetConnectionPresentation == HeadsetConnectionPresentation.OFF) return
-        attemptPresentation(record)
+            settings.headsetConnectionPresentation !in transientModes) return
+        attemptPresentation(record, confirmed)
     }
 
-    private fun attemptPresentation(record: Record) {
+    private fun attemptPresentation(record: Record, confirmed: NativeAdmission) {
         val now = SystemClock.elapsedRealtime()
+        val address = record.state.address ?: return
+        val redmi = record.state.modelId == RedmiBuds8LiteAdapter.ID
+        val redmiReady = canAutoPresentRedmi(record.state)
         var result: NativePresentationResult? = null
-        gate.tryPresent(record.metadata, now, onDecision = { gateState ->
+        val submitted = gate.tryPresent(record.metadata, now, onDecision = { gateState ->
             if (!settings.diagnosticLogging) return@tryPresent
             val decision = result?.name ?: gateState
-            val address = record.state.address ?: return@tryPresent
             val value = record.metadata.connection.id to decision
             if (gateDecisions.put(address, value) != value) {
                 ModuleLog.debug(TAG) {
@@ -449,9 +465,31 @@ internal class NativePresentationRuntime(
                         "adapter=${record.state.adapter?.id} batterySource=${record.state.adapter?.batterySource}"
                 }
             }
-        }) {
+        }, allowAuthenticatedNativeRedmi = redmiReady) {
+            // Do not substitute a guessed Xiaomi identity or an early aggregate system value.
+            if (confirmed != record.metadata.admission || !allowsNativePresentation(record.state, confirmed) ||
+                (redmi && !redmiReady)) return@tryPresent false
             result = present(record, settings.headsetConnectionPresentation)
             result == NativePresentationResult.SUBMITTED
+        }
+        if (submitted) {
+            redmiRetries.remove(address)?.let(handler::removeCallbacks)
+        } else if (redmiReady && !record.metadata.replay && result in setOf(
+                NativePresentationResult.BUSY, NativePresentationResult.HOST_UNAVAILABLE) &&
+            now - record.metadata.connection.connectedAtElapsedMs in 0L..9_500L &&
+            address !in redmiRetries) {
+            // The native connection manager can still be busy when protocol data first arrives.
+            // Retry only this physical connection, inside the original ten-second freshness limit.
+            val retry = Runnable {
+                redmiRetries.remove(address)
+                records[address]?.takeIf { latest ->
+                    latest.producer == record.producer && latest.session == record.session &&
+                        latest.metadata.connection == record.metadata.connection &&
+                        !latest.metadata.replay && canAutoPresentRedmi(latest.state)
+                }?.let { render(it, allowTransient = true) }
+            }
+            redmiRetries[address] = retry
+            handler.postDelayed(retry, 500)
         }
     }
 
@@ -493,6 +531,9 @@ internal class NativePresentationRuntime(
     private fun presentResolved(record: Record, mode: HeadsetConnectionPresentation, manual: Boolean): NativePresentationResult {
         if (settings.modulePaused || mode == HeadsetConnectionPresentation.OFF) return NativePresentationResult.PAUSED
         val p = NativeHeadsetProjection.from(record.state) ?: return NativePresentationResult.NO_DEVICE
+        if (record.state.modelId == RedmiBuds8LiteAdapter.ID && !canAutoPresentRedmi(record.state)) {
+            return NativePresentationResult.NO_BATTERY
+        }
         if (p.hasBattery && !p.hasLiveBattery && !manual) return NativePresentationResult.NO_BATTERY
         val power = context.getSystemService(PowerManager::class.java)
         val keyguard = context.getSystemService(KeyguardManager::class.java)
@@ -534,9 +575,10 @@ internal class NativePresentationRuntime(
                     !record.producer.isBinderAlive || latest == null ||
                     latest.producer != record.producer || latest.session != record.session ||
                     latest.metadata.connection != record.metadata.connection ||
-                    !allowsNativePresentation(latest.state, latest.metadata.admission, manual) ||
+                    (latest.state.modelId == RedmiBuds8LiteAdapter.ID && !canAutoPresentRedmi(latest.state)) ||
+                    !allowsNativePresentation(latest.state, latest.metadata.admission) ||
                     !allowsNativePresentation(latest.state,
-                        registrations?.read(p.address) ?: NativeAdmission.UNKNOWN, manual)
+                        registrations?.read(p.address) ?: NativeAdmission.UNKNOWN)
                 ) null else NativeHeadsetProjection.from(latest.state)
             } ?: NativePresentationResult.HOST_UNAVAILABLE
             NativePresentationTarget.POPUP -> {

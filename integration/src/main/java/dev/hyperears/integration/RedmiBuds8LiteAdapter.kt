@@ -8,6 +8,10 @@ class RedmiBuds8LiteAdapter : StandardEarbudAdapter() {
     override val id = ID
     override val displayName = "REDMI Buds 8 Lite"
     override val resolution = AdapterResolution.EXACT_MATCH
+    // Existing user-supplied open-case artwork from EarBudsGlobal; no separate earbud image.
+    override val artwork = HeadsetArtwork.EARBUDS.copy(
+        chargingCase = HeadsetArtworkId("headset_redmi_buds_8_lite_case"),
+    )
     override val privateProtocolRequired = true
     override val transportReadiness = TransportReadiness.PROTOCOL_HANDSHAKE
     override val transports: List<EarbudTransportSpec> = listOf(

@@ -65,3 +65,16 @@ AirPods 原生 Controller 的资源初始化入口使用这些图片。该窗口
 
 原图保留完整透明通道，项目内资源没有使用厂商商标或产品标识。
 逐图原始提示词与生成方式保存在[资源生成记录](headset-artwork-prompts.json)。
+
+## REDMI Buds 8 Lite fork artwork
+
+The fork uses the existing user-supplied REDMI Buds 8 Lite open-case artwork
+from EarBudsGlobal (branch `miuix-unified`, commit
+`feff1f5ffc116062348951c85aca74c70b56c640`,
+`app/src/main/res/drawable-nodpi/redmi_buds_8_lite.webp`). EarBudsGlobal's
+0.43 notes identify its source as a crop of a Xiaomi Settings screenshot
+provided by the device owner. The PNG is a lossless conversion of that
+image; Xiaomi retains ownership of the original artwork. The source has
+no matching standalone earbud artwork, so those slots retain the standard
+fallback. This fork-specific reference does not establish permission to
+redistribute Xiaomi artwork as an upstream HyperEars contribution.

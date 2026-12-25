@@ -144,6 +144,30 @@ class NativePresentationModelTest {
     }
 
     @Test
+    fun authenticatedNativeRedmiAutoWaitsForPrivateBatteryAndConsumesOnlyActualConnection() {
+        val pending = NativePresentationMetadata(HeadsetConnection("redmi", 100), NativeAdmission.SYSTEM)
+        val gate = ConnectionPresentationGate()
+        val base = state(EarbudBattery.fromAggregate(100)).copy(
+            adapter = RedmiBuds8LiteAdapter().snapshot(),
+            lifecycle = DeviceLifecycle(systemProfile = SystemProfileState.CONNECTED,
+                privateTransport = PrivateTransportState.CONNECTED,
+                protocolHandshake = ProtocolHandshakeState.CONFIRMED),
+        )
+        assertFalse(canAutoPresentRedmi(base))
+        assertFalse(gate.tryPresent(pending, 200, allowAuthenticatedNativeRedmi = canAutoPresentRedmi(base)) { true })
+        assertFalse(gate.tryPresent(pending.copy(replay = true), 250) { true })
+        val ready = base.copy(adapter = base.adapter!!.copy(batterySource = BatterySource.PRIVATE_PROTOCOL))
+            .withFeature(BatteryFeatureState(EarbudBattery(left = BatteryReading(95, false),
+                right = BatteryReading(100, false), case = BatteryReading(20, false))))
+        assertTrue(canAutoPresentRedmi(ready))
+        assertEquals(95, NativeHeadsetProjection.from(ready)?.left?.percent)
+        assertEquals(100, NativeHeadsetProjection.from(ready)?.right?.percent)
+        assertTrue(gate.tryPresent(pending, 300, allowAuthenticatedNativeRedmi = canAutoPresentRedmi(ready)) { true })
+        assertFalse(gate.tryPresent(pending, 400, allowAuthenticatedNativeRedmi = true) { fail("Duplicate"); true })
+        assertFalse(canAutoPresentRedmi(ready.copy(lifecycle = DeviceLifecycle())))
+    }
+
+    @Test
     fun blockedPresentationCanSubmitOnALaterEventWithoutDuplicateOrLateDisplay() {
         val gate = ConnectionPresentationGate()
         val admitted = NativePresentationMetadata(HeadsetConnection("physical", 100), NativeAdmission.HYPEREARS)

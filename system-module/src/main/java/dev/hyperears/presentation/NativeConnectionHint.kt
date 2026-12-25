@@ -16,8 +16,13 @@ internal class NativeConnectionHint(private val stateGetter: Method) : HookConte
 
     override fun install() {
         notificationType = findClass("com.android.bluetooth.ble.app.MiuiBluetoothNotification")
-        NativeMembers.method(notificationType, "showConnectToastForAirPods",
+        val render = NativeMembers.method(notificationType, "showConnectToastForAirPods",
             Int::class.javaPrimitiveType!!, BluetoothDevice::class.java, Int::class.javaPrimitiveType!!)
+        // ART may have inlined the native state reader before the callback is installed.
+        // Keep the existing synchronous, address-scoped hook rather than writing OEM caches.
+        if (!runCatching { module.deoptimize(render) }.getOrDefault(false)) {
+            ModuleLog.debug("NativeHint", "renderer deoptimization unavailable")
+        }
         require(stateGetter.parameterTypes.contentEquals(arrayOf(String::class.java, Context::class.java)))
         require(stateGetter.returnType == Array<String>::class.java)
         hookBefore(stateGetter) {
@@ -48,28 +53,29 @@ internal class NativeConnectionHint(private val stateGetter: Method) : HookConte
         device: BluetoothDevice,
         latest: () -> NativeHeadsetProjection?,
     ): NativePresentationResult {
-        if (latest() == null) return NativePresentationResult.NO_DEVICE
-        if (!projection.canShowConnectionHint) {
+        val live = latest()?.takeIf { it.address == projection.address }
+            ?: return NativePresentationResult.NO_DEVICE
+        if (!live.canShowConnectionHint) {
             ModuleLog.debug("NativeHint", "not submitted: usable ear battery unavailable " +
-                "form=${projection.form} single=${projection.singleBattery}")
+                "form=${live.form} single=${live.singleBattery}")
             return NativePresentationResult.NO_BATTERY
         }
         val native = NativeMembers.field(notificationType, "mMiuiBluetoothNotification").get(null)
             ?: return NativePresentationResult.HOST_UNAVAILABLE
-        if (projection.singleBattery && projection.form == HeadsetFormFactor.TWS &&
-            runCatching { singleBatteryResource?.invoke(native, projection.singleBatteryHintArtwork, null) }
+        if (live.singleBattery && live.form == HeadsetFormFactor.TWS &&
+            runCatching { singleBatteryResource?.invoke(native, live.singleBatteryHintArtwork, null) }
                 .getOrNull() == null) {
             ModuleLog.debug("NativeHint", "not submitted: single-battery TWS resource unavailable")
             return NativePresentationResult.RESOURCE_UNAVAILABLE
         }
         val previous = current.get()
-        current.set(projection)
+        current.set(live)
         return try {
             NativeMembers.method(notificationType, "showConnectToastForAirPods",
                 Int::class.javaPrimitiveType!!, BluetoothDevice::class.java, Int::class.javaPrimitiveType!!)
-                .invoke(native, 2, device, if (projection.singleBattery) 3 else 0)
-            ModuleLog.debug("NativeHint", "submitted address=${maskBluetoothAddress(projection.address)} " +
-                "left=${projection.left.percent} right=${projection.right.percent} single=${projection.singleBattery}")
+                .invoke(native, 2, device, if (live.singleBattery) 3 else 0)
+            ModuleLog.debug("NativeHint", "submitted address=${maskBluetoothAddress(live.address)} " +
+                "left=${live.left.percent} right=${live.right.percent} single=${live.singleBattery}")
             NativePresentationResult.SUBMITTED
         } finally {
             if (previous == null) current.remove() else current.set(previous)

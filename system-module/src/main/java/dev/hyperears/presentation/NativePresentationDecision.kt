@@ -42,9 +42,8 @@ internal enum class NativePresentationResult(@StringRes private val messageRes: 
     val message: String get() = localizedText(messageRes)
 }
 
-/** A user-triggered preview is allowed for the authenticated, explicitly supported Redmi driver.
- * This is not a native ownership claim and never authorizes automatic duplicate presentation.
- */
+/** Model-scoped exception for the authenticated Redmi driver. The native ownership and
+ * circulation records remain authoritative: no identity change or duplicate native window. */
 internal fun canPreviewNativeOwnedRedmi(state: EarbudState): Boolean =
     state.sessionActive && state.connected && state.handshakeAccepted &&
         state.modelId == RedmiBuds8LiteAdapter.ID
@@ -52,11 +51,17 @@ internal fun canPreviewNativeOwnedRedmi(state: EarbudState): Boolean =
 internal fun allowsNativePresentation(
     state: EarbudState,
     admission: NativeAdmission,
-    manualPreview: Boolean,
 ): Boolean = state.sessionActive && (
     admission == NativeAdmission.HYPEREARS ||
-        (manualPreview && admission == NativeAdmission.SYSTEM && canPreviewNativeOwnedRedmi(state))
+        (admission == NativeAdmission.SYSTEM && canPreviewNativeOwnedRedmi(state))
     )
+
+/** A physical connection can wait for the verified model's real component telemetry. */
+internal fun canAutoPresentRedmi(state: EarbudState): Boolean =
+    canPreviewNativeOwnedRedmi(state) &&
+        state.adapter?.batterySource == dev.hyperears.integration.BatterySource.PRIVATE_PROTOCOL &&
+        !state.battery.overall.available &&
+        (state.battery.left.available || state.battery.right.available)
 
 /** A fresh host check requests the canonical Bluetooth update; it cannot forge a newer snapshot. */
 internal fun previewAdmissionResult(

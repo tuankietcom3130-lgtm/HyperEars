@@ -57,7 +57,7 @@ class NativeWindowRequestTest {
     )
 
     @Test
-    fun authenticatedNativeOwnedRedmiOnlyAllowsExplicitPreview() {
+    fun authenticatedNativeOwnedRedmiAllowsWindowButRejectsUnverifiedSessions() {
         val base = request(60)
         val nativeState = base.state.copy(
             adapter = RedmiBuds8LiteAdapter().snapshot(),
@@ -69,7 +69,7 @@ class NativeWindowRequestTest {
         )
         val native = base.copy(state = nativeState,
             metadata = metadata.copy(admission = NativeAdmission.SYSTEM))
-        assertNull(native.forBinding(null, producer))
+        assertSame(native, native.forBinding(null, producer))
         val manual = native.copy(manualPreview = true)
         assertSame(manual, manual.forBinding(null, producer))
         val latest = manual.copy(state = nativeState.copy(revision = 2))

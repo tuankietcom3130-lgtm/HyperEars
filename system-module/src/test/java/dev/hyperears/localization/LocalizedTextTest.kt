@@ -20,7 +20,7 @@ internal object TestStrings : AppStrings {
         List(nodes.length) { (nodes.item(it) as Element).getAttribute("name") }
     }
 
-    val translations = listOf("en", "zh-Hans", "zh-Hant", "ja", "ko").associateWith { tag ->
+    val translations = listOf("en", "zh-Hans", "zh-Hant", "ja", "ko", "vi").associateWith { tag ->
         val folder = when (tag) {
             "en" -> "values"
             "zh-Hans", "zh-Hant" -> "values-b+" + tag.replace('-', '+')
@@ -48,7 +48,7 @@ internal object TestStrings : AppStrings {
 
     private fun language(locale: Locale) = when (locale.language) {
         "zh" -> if (locale.script == "Hant" || locale.country in setOf("TW", "HK", "MO")) "zh-Hant" else "zh-Hans"
-        "ja", "ko" -> locale.language
+        "ja", "ko", "vi" -> locale.language
         else -> "en"
     }
 
@@ -73,7 +73,7 @@ class LocalizedTextTest {
     @Test
     fun applicationAndModuleTranslationsAgree() {
         val labels = mapOf("en" to "Settings", "zh-Hans" to "设置", "zh-Hant" to "設定",
-            "ja" to "設定", "ko" to "설정")
+            "ja" to "設定", "ko" to "설정", "vi" to "Cài đặt")
         val expected = TestStrings.translations.getValue("en").keys.filterNot { it.endsWith(".one") }.toSet()
         for ((language, label) in labels) {
             val strings = TestStrings.translations.getValue(language)
@@ -95,6 +95,11 @@ class LocalizedTextTest {
         assertEquals("1 MiLink process", localizedQuantity(R.plurals.milink_processes, 1))
         assertEquals("This connection · 1 record", localizedQuantity(R.plurals.this_connection_records, 1))
         assertEquals("This connection · 0 records", localizedQuantity(R.plurals.this_connection_records, 0))
+        Locale.setDefault(Locale.forLanguageTag("vi-VN"))
+        assertEquals("1 thiết bị đang kết nối", localizedQuantity(R.plurals.connected_devices, 1))
+        assertEquals("2 thiết bị đang kết nối", localizedQuantity(R.plurals.connected_devices, 2))
+        assertEquals("1 tiến trình MiLink", localizedQuantity(R.plurals.milink_processes, 1))
+        assertEquals("Lần kết nối này · 0 bản ghi", localizedQuantity(R.plurals.this_connection_records, 0))
     }
 
     @Test

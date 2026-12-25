@@ -153,6 +153,7 @@ internal class MiLinkServiceHook : HookContext() {
                 if (ModuleRuntimeGate.paused) return@hookAfter
                 val headsetInfo = args.firstOrNull() ?: return@hookAfter
                 val address = rawHeadsetAddress(headsetInfo) ?: return@hookAfter
+                if (deviceOwnership.isSystemOwned(address)) return@hookAfter
                 val state = stateForAddress(address).takeIf(EarbudState::sessionActive)
                     ?: return@hookAfter
                 val adapter = state.adapter
@@ -205,7 +206,7 @@ internal class MiLinkServiceHook : HookContext() {
                 val address = serviceAddress
                     ?.takeIf(::isTargetAddress)
                     ?: args.firstNotNullOfOrNull(::headsetAddress)
-                if (address == null) return@hookAfter
+                if (address == null || deviceOwnership.isSystemOwned(address)) return@hookAfter
                 extension.bind(
                     root = root,
                     address = address,
@@ -333,8 +334,11 @@ internal class MiLinkServiceHook : HookContext() {
         hookAddressResult(
             "com.miui.headset.runtime.AncBatteryController",
             "getSwitchState",
+            telemetry = true,
         ) { address ->
-            adapterForAddress(address)
+            if (deviceOwnership.isSystemOwned(address) &&
+                !MiLinkTelemetryPolicy.hasConfirmedAnc(stateForAddress(address))) null
+            else adapterForAddress(address)
                 ?.let(::supportsNativeAncSurface)
                 ?.let { supported -> if (supported) 1 else 0 }
         }
@@ -349,7 +353,7 @@ internal class MiLinkServiceHook : HookContext() {
                 ),
             ) {
                 if (ModuleRuntimeGate.paused) return@hookBefore
-                val device = args[0] as? BluetoothDevice
+                val device = args[0] as? BluetoothDevice ?: return@hookBefore
                 val mode = args[1] as? Int ?: return@hookBefore
                 val requestedMode = when (mode) {
                     1 -> NoiseMode.ANC
@@ -358,10 +362,13 @@ internal class MiLinkServiceHook : HookContext() {
                 }
                 val adapter = adapterFor(device)
                     ?: return@hookBefore
+                val nativeOwned = isSystemOwnedDevice(device)
+                if (nativeOwned && mode !in 0..2) return@hookBefore
                 if (
                     !adapter.capabilities.noiseControl ||
                     requestedMode !in adapter.supportedNoiseModes
                 ) {
+                    if (nativeOwned) return@hookBefore
                     result = HEADSET_OPERATION_UNSUPPORTED
                     return@hookBefore
                 }
@@ -380,14 +387,22 @@ internal class MiLinkServiceHook : HookContext() {
         }
 
         hookHeadsetInfo(HeadsetProperty.BATTERY) { info ->
-            activeStateForHeadsetInfo(info)?.let { batteryLevelsFor(it) ?: UNKNOWN_COMPONENT_BATTERY_LEVELS }
+            activeStateForHeadsetInfo(info)?.takeIf { state ->
+                !deviceOwnership.isSystemOwned(state.address.orEmpty()) ||
+                    MiLinkTelemetryPolicy.hasPrivateBattery(state)
+            }?.let { batteryLevelsFor(it) ?: UNKNOWN_COMPONENT_BATTERY_LEVELS }
         }
         hookHeadsetInfo(HeadsetProperty.MODE) { info ->
             val state = activeStateForHeadsetInfo(info) ?: return@hookHeadsetInfo null
+            if (deviceOwnership.isSystemOwned(state.address.orEmpty()) &&
+                !MiLinkTelemetryPolicy.hasConfirmedAnc(state)) return@hookHeadsetInfo null
             adapterIdentity(state)?.let { nativeAncStateForSurface(state, it) }
         }
         hookHeadsetInfo(HeadsetProperty.SWITCH) { info ->
-            adapterForHeadsetInfo(info)?.let { if (supportsNativeAncSurface(it)) 1 else 0 }
+            val state = activeStateForHeadsetInfo(info) ?: return@hookHeadsetInfo null
+            if (deviceOwnership.isSystemOwned(state.address.orEmpty()) &&
+                !MiLinkTelemetryPolicy.hasConfirmedAnc(state)) return@hookHeadsetInfo null
+            state.adapter?.let { if (supportsNativeAncSurface(it)) 1 else 0 }
         }
     }
 
@@ -410,10 +425,13 @@ internal class MiLinkServiceHook : HookContext() {
             ) {
                 if (ModuleRuntimeGate.paused) return@hookBefore
                 val device = args[0] as? BluetoothDevice ?: return@hookBefore
-                if (adapterFor(device) == null) return@hookBefore
                 rememberRuntimeOwner(className, instance)
                 captureContext(instance)
+                if (adapterFor(device) == null) return@hookBefore
                 receipts.recordBridgeStage(device, BridgeStage.CAPABILITIES_QUERIED)
+                // A native-owned device retains its own refresh operation. Supplement the
+                // published getters and callback stream instead of claiming its refresh result.
+                if (isSystemOwnedDevice(device)) return@hookBefore
 
                 val listenerCount = MiLinkCallbacks.notifyProperties(
                     device = device,
@@ -446,10 +464,20 @@ internal class MiLinkServiceHook : HookContext() {
             hookAfter(findMethod(className, methodName, BluetoothDevice::class.java)) {
                 if (ModuleRuntimeGate.paused) return@hookAfter
                 val device = args[0] as? BluetoothDevice ?: return@hookAfter
-                val adapter = adapterFor(device) ?: return@hookAfter
-                receipts.recordBridgeStage(device, methodName.bridgeStage())
+                // Record the actual host owner even when its first query precedes the private
+                // handshake, so the authenticated state can notify real callbacks later.
                 rememberRuntimeOwner(className, instance)
                 captureContext(instance)
+                val adapter = adapterFor(device) ?: return@hookAfter
+                val nativeOwned = isSystemOwnedDevice(device)
+                if (nativeOwned && !MiLinkTelemetryPolicy.allowsNativeGetter(methodName)) {
+                    if (methodName == "getDeviceId") receipts.recordBridgeStage(device, methodName.bridgeStage())
+                    return@hookAfter
+                }
+                receipts.recordBridgeStage(device, methodName.bridgeStage())
+                if (nativeOwned && !MiLinkTelemetryPolicy.hasNativeGetterValue(stateFor(device), methodName)) {
+                    return@hookAfter
+                }
                 value(device, adapter)?.let {
                     result = it
                 }
@@ -494,6 +522,11 @@ internal class MiLinkServiceHook : HookContext() {
                     MiLinkDeviceOwnershipRegistry.Owner.SYSTEM -> {
                         knownAddresses.remove(normalizeAddress(address))
                         headsetDetailExtension?.unbind(address)
+                        rememberRuntimeOwner(className, instance)
+                        if (MiLinkTelemetryPolicy.allowsNativeOwnedTelemetry(candidateState) &&
+                            MiLinkDeviceOwnershipRegistry.isNativeAdmissionAccepted(result)) {
+                            receipts.recordBridgeStage(device, BridgeStage.IDENTITY_QUERIED)
+                        }
                         if (decision.systemOwnershipNewlyClaimed) {
                             publishSystemOwnershipClaim(address)
                             ModuleLog.debug(
@@ -523,13 +556,16 @@ internal class MiLinkServiceHook : HookContext() {
     private fun hookAddressResult(
         className: String,
         methodName: String,
+        telemetry: Boolean = false,
         value: (String) -> Any?,
     ) {
         runCatching {
             hookAfter(findMethod(className, methodName, String::class.java)) {
                 if (ModuleRuntimeGate.paused) return@hookAfter
                 val address = args[0] as? String ?: return@hookAfter
-                if (!isTargetAddress(address)) return@hookAfter
+                if (telemetry) {
+                    if (!isTelemetryTargetAddress(address)) return@hookAfter
+                } else if (!isTargetAddress(address)) return@hookAfter
                 receipts.recordBridgeStage(address, methodName.bridgeStage())
                 value(address)?.let { result = it }
             }
@@ -546,13 +582,14 @@ internal class MiLinkServiceHook : HookContext() {
         runCatching {
             hookBefore(findMethod(className, methodName, BluetoothDevice::class.java)) {
                 if (ModuleRuntimeGate.paused) return@hookBefore
-                val device = args[0] as? BluetoothDevice
+                val device = args[0] as? BluetoothDevice ?: return@hookBefore
                 val adapter = adapterFor(device)
                     ?: return@hookBefore
                 if (
                     !adapter.capabilities.noiseControl ||
                     mode !in adapter.supportedNoiseModes
                 ) {
+                    if (isSystemOwnedDevice(device)) return@hookBefore
                     result = HEADSET_OPERATION_UNSUPPORTED
                     return@hookBefore
                 }
@@ -593,6 +630,9 @@ internal class MiLinkServiceHook : HookContext() {
                     if (ModuleRuntimeGate.paused) return@hookBefore
                     val address = args.firstOrNull() as? String ?: return@hookBefore
                     val adapter = adapterForAddress(address) ?: return@hookBefore
+                    receipts.recordBridgeStage(address, BridgeStage.CAPABILITIES_QUERIED)
+                    if (deviceOwnership.isSystemOwned(address) &&
+                        !MiLinkTelemetryPolicy.hasConfirmedAnc(stateForAddress(address))) return@hookBefore
                     result = when {
                         nativeCardAdapter(adapter)?.nativeSurface ==
                             MiLinkNativeCardSurface.ANC_THREE_STATE ->
@@ -711,21 +751,18 @@ internal class MiLinkServiceHook : HookContext() {
         state.address?.let {
             val normalized = normalizeAddress(it)
             val systemOwned = deviceOwnership.isSystemOwned(it)
-            if (state.sessionActive && !systemOwned) {
-                knownAddresses += normalized
+            if (systemOwned) knownAddresses.remove(normalized)
+            if (state.sessionActive && MiLinkTelemetryPolicy.allowsTelemetry(state, systemOwned)) {
+                if (!systemOwned) knownAddresses += normalized
                 receipts.observeStateAccepted(state, sessionToken)
             } else {
-                if (systemOwned) {
-                    knownAddresses.remove(normalized)
-                }
                 receipts.remove(normalized)
             }
-        }
-        if (state.address?.let(deviceOwnership::isSystemOwned) != true) {
-            notifyRuntimeChanged(previous, state)
-            // Let the model-specific card adapter render after MiLink has consumed the stock
-            // three-state callback; otherwise the host can overwrite an extended mode such as WIND.
-            headsetDetailExtension?.onStateChanged(state)
+            if (!systemOwned || MiLinkTelemetryPolicy.allowsNativeOwnedTelemetry(state)) {
+                notifyRuntimeChanged(previous, state, nativeOwned = systemOwned)
+                // Optional card extensions remain limited to HyperEars-owned presentation.
+                if (!systemOwned) headsetDetailExtension?.onStateChanged(state)
+            }
         }
     }
 
@@ -744,7 +781,9 @@ internal class MiLinkServiceHook : HookContext() {
         if (!deviceOwnership.claimSystemOwnership(address)) return
         val normalized = normalizeAddress(address)
         knownAddresses.remove(normalized)
-        receipts.remove(normalized)
+        if (!MiLinkTelemetryPolicy.allowsNativeOwnedTelemetry(rawStateForAddress(address))) {
+            receipts.remove(normalized)
+        }
         headsetDetailExtension?.unbind(address)
         ModuleLog.debug(
             "MiLink",
@@ -774,18 +813,17 @@ internal class MiLinkServiceHook : HookContext() {
         device?.let { target ->
             val address = runCatching { target.address }.getOrNull()
             val adapter = address?.let(::adapterForAddress)
-            if (adapter != null) {
+            if (adapter != null && address != null && !deviceOwnership.isSystemOwned(address)) {
                 knownAddresses += normalizeAddress(address)
             }
             adapter
         }
 
-    private fun adapterForAddress(address: String) =
-        if (!deviceOwnership.isSystemOwned(address)) {
-            rawStateForAddress(address).adapter
-        } else {
-            null
-        }
+    @SuppressLint("MissingPermission")
+    private fun isSystemOwnedDevice(device: BluetoothDevice): Boolean =
+        runCatching { deviceOwnership.isSystemOwned(device.address) }.getOrDefault(true)
+
+    private fun adapterForAddress(address: String) = stateForAddress(address).adapter
 
     private fun adapterIdentity(state: EarbudState) =
         state.adapter
@@ -801,6 +839,10 @@ internal class MiLinkServiceHook : HookContext() {
         return !deviceOwnership.isSystemOwned(address) &&
             (normalized in knownAddresses || ProcessStateStore.containsKnown(normalized))
     }
+
+    private fun isTelemetryTargetAddress(address: String): Boolean =
+        isTargetAddress(address) ||
+            MiLinkTelemetryPolicy.allowsNativeOwnedTelemetry(rawStateForAddress(address))
 
     private fun isTargetHeadsetInfo(info: Any?): Boolean {
         return adapterForHeadsetInfo(info) != null
@@ -838,7 +880,7 @@ internal class MiLinkServiceHook : HookContext() {
     private fun headsetAddress(info: Any?): String? {
         if (info == null) return null
         targetHeadsetAddresses[info]?.let { return it }
-        val address = rawHeadsetAddress(info)?.takeIf(::isTargetAddress)
+        val address = rawHeadsetAddress(info)?.takeIf(::isTelemetryTargetAddress)
         if (address != null) targetHeadsetAddresses[info] = address
         return address
     }
@@ -852,11 +894,10 @@ internal class MiLinkServiceHook : HookContext() {
         stateForHeadsetInfo(info).takeIf(EarbudState::sessionActive)
 
     private fun stateForAddress(address: String): EarbudState {
-        return if (!deviceOwnership.isSystemOwned(address)) {
-            rawStateForAddress(address)
-        } else {
-            EarbudState()
-        }
+        val state = rawStateForAddress(address)
+        return if (MiLinkTelemetryPolicy.allowsTelemetry(state, deviceOwnership.isSystemOwned(address))) {
+            state
+        } else EarbudState()
     }
 
     private fun rawStateForAddress(address: String): EarbudState =
@@ -883,7 +924,9 @@ internal class MiLinkServiceHook : HookContext() {
     }
 
     @SuppressLint("MissingPermission")
-    private fun notifyRuntimeChanged(previous: EarbudState, snapshot: EarbudState) {
+    private fun notifyRuntimeChanged(
+        previous: EarbudState, snapshot: EarbudState, nativeOwned: Boolean = false,
+    ) {
         val owners = synchronized(runtimeOwners) { runtimeOwners.toList() }
         val propertyListeners = propertyChangeListeners()
         if (owners.isEmpty() && propertyListeners.isEmpty()) return
@@ -891,14 +934,17 @@ internal class MiLinkServiceHook : HookContext() {
         val adapter = adapterIdentity(snapshot) ?: return
         val capabilities = adapter.capabilities
         val previousAdapter = adapterIdentity(previous)
+        val telemetryNewlyReady = nativeOwned &&
+            !MiLinkTelemetryPolicy.allowsNativeOwnedTelemetry(previous)
         val identityChanged =
             previous.modelId != snapshot.modelId ||
                 previous.address != snapshot.address
         val adapterChanged = previous.adapter != snapshot.adapter
         val connectionChanged = identityChanged || previous.connected != snapshot.connected
         val batteryChanged =
-            capabilities.battery &&
-                (identityChanged || adapterChanged || previous.batteryForDisplay != snapshot.batteryForDisplay)
+            capabilities.battery && (!nativeOwned || MiLinkTelemetryPolicy.hasPrivateBattery(snapshot)) &&
+                (telemetryNewlyReady || identityChanged || adapterChanged ||
+                    previous.batteryForDisplay != snapshot.batteryForDisplay)
         val previousAncSurface = previousAdapter?.let(::supportsNativeAncSurface) == true
         val currentAncSurface = supportsNativeAncSurface(adapter)
         val previousAncState = previousAdapter
@@ -912,8 +958,9 @@ internal class MiLinkServiceHook : HookContext() {
         }
         val ancChanged =
             (previousAncSurface || currentAncSurface) &&
+                (!nativeOwned || MiLinkTelemetryPolicy.hasConfirmedAnc(snapshot)) &&
                 (
-                    identityChanged ||
+                    telemetryNewlyReady || identityChanged ||
                         adapterChanged ||
                         previousAncSurface != currentAncSurface ||
                         previousAncState != currentAncState
@@ -929,10 +976,10 @@ internal class MiLinkServiceHook : HookContext() {
         }.getOrNull() ?: return
 
         val updateTypes = buildSet {
-            if (adapterChanged || identityChanged || batteryChanged || connectionChanged) {
+            if (batteryChanged || (!nativeOwned && (adapterChanged || identityChanged || connectionChanged))) {
                 add(HEADSET_PROPERTY_CHANGED)
             }
-            if (identityChanged || ancChanged) add(8)
+            if (ancChanged || (!nativeOwned && identityChanged)) add(8)
         }
         val notified = MiLinkCallbacks.notifyProperties(
             device = device,
@@ -942,10 +989,10 @@ internal class MiLinkServiceHook : HookContext() {
 
         val callbacks = MiLinkCallbacks.notify(
             owners, device,
-            deviceId = if (identityChanged) MiLinkCarrierIdentity.deviceId(adapter) else null,
+            deviceId = if (!nativeOwned && identityChanged) MiLinkCarrierIdentity.deviceId(adapter) else null,
             battery = if (batteryChanged) batteryLevelsFor(snapshot)?.toIntArray() else null,
             anc = if (ancChanged) currentAncState else null,
-            connected = if (connectionChanged) snapshot.connected else null,
+            connected = if (!nativeOwned && connectionChanged) snapshot.connected else null,
         )
         if (snapshot.sessionActive && (callbacks || notified > 0)) {
             receipts.recordBridgeStage(address, BridgeStage.RUNTIME_NOTIFIED)
@@ -1055,9 +1102,11 @@ internal class MiLinkServiceHook : HookContext() {
     }
 
     private fun sendControl(request: ControlRequest, address: String) {
-        if (deviceOwnership.isSystemOwned(address)) return
         val snapshot = ProcessStateStore.find(address) ?: return
-        if (!snapshot.sessionActive) return
+        val systemOwned = deviceOwnership.isSystemOwned(address)
+        if (!snapshot.sessionActive || !MiLinkTelemetryPolicy.allowsTelemetry(snapshot, systemOwned)) return
+        // Never route unrelated native commands through the private driver.
+        if (systemOwned && request !is StandardControlRequest.SetNoiseMode) return
         val token = ProcessStateStore.sessionToken(address) ?: return
         val targetContext = context ?: return
         val send = {

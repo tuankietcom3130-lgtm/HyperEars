@@ -33,6 +33,15 @@ class HeadsetArtworkTest {
     }
 
     @Test
+    fun redmiBuds8LiteUsesItsOwnCaseArtworkWithoutChangingOtherModels() {
+        val artwork = RedmiBuds8LiteAdapter().snapshot().artwork
+        assertEquals(HeadsetArtwork.EARBUDS.headset, artwork.headset)
+        assertEquals(HeadsetArtworkId("headset_redmi_buds_8_lite_case"), artwork.chargingCase)
+        assertEquals(artwork, HeadsetArtworkTransport.decode(HeadsetArtworkTransport.encode(artwork)))
+        assertEquals(HeadsetArtwork.EARBUDS, StandardEarbudAdapter().snapshot().artwork)
+    }
+
+    @Test
     fun resourcesCannotReferenceExternalPackagesOrFilesystemPaths() {
         listOf("../secret", "android:drawable/icon", "https://example.com/a.png", "headset_a/b")
             .forEach { assertTrue(runCatching { HeadsetArtworkId(it) }.isFailure) }
