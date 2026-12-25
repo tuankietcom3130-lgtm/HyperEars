@@ -58,6 +58,8 @@ internal abstract class NativeWindowBridge(
         var bound = false
         var callback: Any? = null
         var navigation: ContentNavigation? = null
+        // Exact-model stock drawables captured only during an authorized legacy resource init.
+        var nativeHeadsetArtwork: Array<Drawable?>? = null
         lateinit var binder: Binder
         lateinit var death: IBinder.DeathRecipient
     }
@@ -83,6 +85,7 @@ internal abstract class NativeWindowBridge(
     protected open fun destroyRejected(controller: Any): Any? = null
     protected open fun onReleased(binding: Binding) = Unit
     protected open fun twsLayout(binding: Binding): Boolean = !projection(binding).singleBattery
+    protected open fun stockArtworkModel(binding: Binding): String? = null
 
     protected open fun installInitializationHooks(init: Method) {
         hookBefore(init) { bindingFor(instance)?.let(::synchronizeModel) }
@@ -190,10 +193,22 @@ internal abstract class NativeWindowBridge(
             result = null
         }
 
-        hookBefore(load) {
-            val binding = controllers[instance] ?: return@hookBefore
+        module.hook(load).intercept { chain ->
+            val binding = controllers[chain.thisObject] ?: return@intercept chain.proceed()
+            val model = stockArtworkModel(binding)
+            if (model != null) {
+                val requested = chain.args.firstOrNull() as? String
+                if (requested.isNullOrEmpty() || requested == model) {
+                    // The audited legacy renderer selects the actual local model artwork.
+                    // Its existing local Binder still refuses real Fast Connect/sync operations.
+                    val record = requireNotNull(NativeMembers.get(binding.controller, "mCloudResRecord"))
+                    NativeMembers.set(record, "mAllowSync", false)
+                    return@intercept try { chain.proceed(arrayOf<Any?>(model)) }
+                    finally { NativeMembers.set(record, "mAllowSync", false) }
+                }
+            }
             initializeStaticResources(binding)
-            result = true
+            true
         }
         installInitializationHooks(init)
 
@@ -346,9 +361,12 @@ internal abstract class NativeWindowBridge(
         val defaults = HeadsetArtwork.defaultFor(p.form)
         @Suppress("UNCHECKED_CAST")
         val icons = NativeMembers.get(binding.controller, "mHeadsetIconDrawable") as Array<Drawable?>
-        val headsetDrawables = artwork.loadHeadsets(p.artwork.headset, defaults.headset, icons.size,
-            verifiedRedmi = canPreviewNativeOwnedRedmi(binding.state))
-        icons.indices.forEach { icons[it] = headsetDrawables[it] }
+        val verifiedRedmi = canPreviewNativeOwnedRedmi(binding.state)
+        val native = binding.nativeHeadsetArtwork.takeIf { verifiedRedmi }
+        val fallbackDrawables by lazy {
+            artwork.loadHeadsets(p.artwork.headset, defaults.headset, icons.size, verifiedRedmi)
+        }
+        icons.indices.forEach { icons[it] = native?.getOrNull(it) ?: fallbackDrawables[it] }
         NativeMembers.set(binding.controller, "mHeadsetBoxIconDrawable",
             artwork.load(p.artwork.chargingCase ?: HeadsetArtwork.EARBUDS.chargingCase!!,
                 HeadsetArtwork.EARBUDS.chargingCase!!))

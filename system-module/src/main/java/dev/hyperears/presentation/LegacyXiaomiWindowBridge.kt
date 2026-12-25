@@ -24,16 +24,69 @@ internal class LegacyXiaomiWindowBridge(
     openSettings: (Context, EarbudState) -> Boolean,
 ) : NativeWindowBridge(context, forBinding, onOpened, onClosed, openSettings) {
     private lateinit var symbols: LegacyWindowSymbols
+    private val stockArtworkBinding = ThreadLocal<Binding?>()
     override val serviceContract = NativeWindowServiceContract.LEGACY
     override fun resolveSymbols(): NativeWindowSymbols = LegacyWindowSymbols(appClassLoader).also { symbols = it }
     override fun twsLayout(binding: Binding): Boolean = true
+
+    override fun stockArtworkModel(binding: Binding): String? =
+        verifiedRedmiArtworkModel(binding.state, binding.request.kind)
+            .takeIf { stockArtworkBinding.get() === binding }
+
+    /**
+     * EarBudsGlobal's connected popup leaves MiuiControllerCommon.initParameter intact:
+     * Xiaomi resolves the real 01013A01 artwork itself. Only run that resource phase for
+     * an authenticated Redmi window. No advertisement, pairing or identity-store write.
+     */
+    private fun tryStockArtwork(binding: Binding, nativeInit: () -> Any?): Boolean {
+        val model = verifiedRedmiArtworkModel(binding.state, binding.request.kind) ?: return false
+        val oldBinding = stockArtworkBinding.get()
+        val owner = binding.controller
+        val record = requireNotNull(NativeMembers.get(owner, "mCloudResRecord"))
+        val previousId = NativeMembers.get(owner, "mDeviceId")
+        stockArtworkBinding.set(binding)
+        return try {
+            NativeMembers.set(owner, "mDeviceId", model)
+            NativeMembers.set(record, "mAllowSync", false)
+            val loaded = symbols.load.invoke(owner, model) == true
+            val initialized = loaded && nativeInit() == true
+            val resource = NativeMembers.get(owner, "mLocalResource")
+            @Suppress("UNCHECKED_CAST")
+            val icons = NativeMembers.get(owner, "mHeadsetIconDrawable") as Array<Drawable?>
+            if (!initialized || resource == null || NativeMembers.call(resource, "isInit") != true) {
+                false
+            } else {
+                val captured = Array<Drawable?>(icons.size) { index ->
+                    icons[index]?.takeIf { it.intrinsicWidth > 0 && it.intrinsicHeight > 0 }
+                }
+                if (captured.none { it != null }) false
+                else {
+                    binding.nativeHeadsetArtwork = captured
+                    ModuleLog.debug("NativeArtwork", "Redmi native model artwork loaded")
+                    true
+                }
+            }
+        } catch (error: Exception) {
+            ModuleLog.warn("NativeArtwork", "Redmi native resource initialization unavailable", error)
+            false
+        } finally {
+            // Keep the verified identity scoped to the artwork phase; all subsequent display,
+            // service and destruction code uses the existing display-only contract.
+            NativeMembers.set(owner, "mDeviceId", previousId)
+            NativeMembers.set(record, "mAllowSync", false)
+            if (oldBinding == null) stockArtworkBinding.remove() else stockArtworkBinding.set(oldBinding)
+        }
+    }
 
     @SuppressLint("DiscouragedApi") // Exact native drawable names, verified in this plugin's ARSC.
     override fun installInitializationHooks(init: Method) {
         module.hook(init).intercept { chain ->
             val binding = bindingFor(chain.thisObject) ?: return@intercept chain.proceed()
             synchronizeModel(binding)
-            initializeStaticResources(binding)
+            binding.nativeHeadsetArtwork = null
+            if (!tryStockArtwork(binding) { chain.proceed() }) {
+                initializeStaticResources(binding)
+            }
             val owner = binding.controller
             val darkIcons = NativeMembers.get(owner, "mBatteryDarkIconIds") as IntArray
             val resources = binding.activity.resources
@@ -75,7 +128,8 @@ internal class LegacyXiaomiWindowBridge(
             if (bindingForInfo(instance, "mHeadsetInfo") != null) result = true
         }
         hookBefore(symbols.deviceId) {
-            if (bindingForInfo(instance, "mHeadsetInfo") != null) result = ""
+            val binding = bindingForInfo(instance, "mHeadsetInfo") ?: return@hookBefore
+            result = stockArtworkModel(binding).orEmpty()
         }
         hookBefore(symbols.parse) {
             val binding = bindingFor(instance) ?: return@hookBefore

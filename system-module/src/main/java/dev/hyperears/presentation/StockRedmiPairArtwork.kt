@@ -1,6 +1,7 @@
 package dev.hyperears.presentation
 
 import java.io.File
+import dev.hyperears.integration.EarbudState
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
@@ -69,3 +70,7 @@ internal object StockRedmiPairArtwork {
         }
     }.getOrNull()
 }
+
+/** Actual model ID from EarBudsGlobal's verified local V1 renderer; never a MiLink carrier. */
+internal fun verifiedRedmiArtworkModel(state: EarbudState, kind: NativeWindowKind): String? =
+    "01013A01".takeIf { kind == NativeWindowKind.LEGACY_XIAOMI && canPreviewNativeOwnedRedmi(state) }

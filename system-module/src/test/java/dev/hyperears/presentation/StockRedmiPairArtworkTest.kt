@@ -7,6 +7,13 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import dev.hyperears.integration.DeviceLifecycle
+import dev.hyperears.integration.EarbudState
+import dev.hyperears.integration.PrivateTransportState
+import dev.hyperears.integration.ProtocolHandshakeState
+import dev.hyperears.integration.RedmiBuds8LiteAdapter
+import dev.hyperears.integration.StandardEarbudAdapter
+import dev.hyperears.integration.SystemProfileState
 import java.nio.file.Files
 
 class StockRedmiPairArtworkTest {
@@ -15,6 +22,27 @@ class StockRedmiPairArtworkTest {
     private fun image(root: File, relative: String): File = File(root, relative).apply {
         parentFile.mkdirs()
         writeBytes(byteArrayOf(1, 2, 3))
+    }
+
+    @Test
+    fun nativeArtworkModelRequiresVerifiedRedmiAndLegacyWindow() {
+        val state = EarbudState(
+            address = "02:00:00:00:00:01",
+            adapter = RedmiBuds8LiteAdapter().snapshot(),
+            lifecycle = DeviceLifecycle(
+                systemProfile = SystemProfileState.CONNECTED,
+                privateTransport = PrivateTransportState.CONNECTED,
+                protocolHandshake = ProtocolHandshakeState.CONFIRMED,
+            ),
+        )
+        assertEquals("01013A01", verifiedRedmiArtworkModel(state, NativeWindowKind.LEGACY_XIAOMI))
+        assertNull(verifiedRedmiArtworkModel(state, NativeWindowKind.AIRPODS))
+        assertNull(verifiedRedmiArtworkModel(state.copy(adapter = StandardEarbudAdapter().snapshot()),
+            NativeWindowKind.LEGACY_XIAOMI))
+        assertNull(verifiedRedmiArtworkModel(state.copy(lifecycle = state.lifecycle.copy(
+            protocolHandshake = ProtocolHandshakeState.PENDING)), NativeWindowKind.LEGACY_XIAOMI))
+        assertNull(verifiedRedmiArtworkModel(state.copy(lifecycle = DeviceLifecycle()),
+            NativeWindowKind.LEGACY_XIAOMI))
     }
 
     @Test

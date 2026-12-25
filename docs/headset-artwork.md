@@ -75,8 +75,12 @@ from EarBudsGlobal (branch `miuix-unified`, commit
 0.43 notes identify its source as a crop of a Xiaomi Settings screenshot
 provided by the device owner. The PNG is a lossless conversion of that
 image; Xiaomi retains ownership of the original artwork. The source has
-no bundled standalone earbud artwork. For authenticated REDMI sessions, the
-Xiaomi Bluetooth host may reuse an existing pair image from an exact model
+no bundled standalone earbud artwork. On the verified legacy Xiaomi popup,
+an authenticated Redmi session first attempts the stock model 01013A01
+artwork initialization (as EarBudsGlobal's native popup does); the actual
+model enters only the window's resource phase, not radio or system identity.
+The native pair images are retained when available and the supplied case art
+is unchanged. If the stock phase fails, the Xiaomi Bluetooth host may reuse an existing pair image from an exact model
 directory (01013A01 or 020101005A) inside its own device-protected
 `files/fc_resources` cache, following EarBudsGlobal v0.28 `MiLinkArtwork`.
 No network, writes, model identity changes or external package contexts.
